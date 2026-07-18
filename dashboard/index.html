@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-Consistency Lab</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 07</div>
+    <h1>Self-Consistency and Calibration Lab</h1>
+    <p>1,000 problems, multiple reasoning chains each. Does agreement across chains actually predict correctness, and which selection strategy earns its token cost?</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Accuracy vs number of chains</h2>
+      <p class="sub">gains saturate around n=9 while cost grows linearly</p>
+      <div id="c-n"></div>
+    </div>
+    <div class="card">
+      <h2>Calibration: agreement vs accuracy</h2>
+      <p class="sub">n=5 majority; the gap between the two lines is miscalibration</p>
+      <div id="c-cal"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>P(correct | all 5 chains agree)</h2>
+      <p class="sub">unanimity is not certainty: wrong chains share the same tempting distractor</p>
+      <div id="c-unani"></div>
+    </div>
+    <div class="card">
+      <h2>Strategy accuracy at n=5</h2>
+      <p class="sub">same chains, different selection rules</p>
+      <div id="c-n5"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Calibration table</h2>
+    <p class="sub">per agreement bin at n=5</p>
+    <div id="t-cal"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Majority vote gain", v: "+" + h.majority_gain_pts + " pts", d: "vs single chain, n=5", dir: "up" },
+  { k: "P(correct | unanimous), hard", v: h.unanimous_hard_acc + "%", d: "agreement is not certainty", dir: "down" },
+  { k: "Expected calibration error", v: h.ece_pct + "%", d: "agreement read as confidence" },
+  { k: "Best strategy at n=5", v: h.best_n5_acc + "%", d: h.best_n5 },
+]);
+
+C.line(document.getElementById("c-n"), {
+  x: D.ns,
+  series: Object.keys(D.acc_vs_n).map(s => ({ name: s, values: D.acc_vs_n[s] })),
+  unit: "%", xLabel: "chains (n)", digits: 1, height: 260,
+});
+C.line(document.getElementById("c-cal"), {
+  x: D.calibration.labels,
+  series: [
+    { name: "agreement (claimed confidence)", values: D.calibration.agreement },
+    { name: "empirical accuracy", values: D.calibration.accuracy, color: "var(--s6)" },
+  ], unit: "%", xLabel: "agreement bin", digits: 1, height: 260, yMax: 100,
+});
+C.bar(document.getElementById("c-unani"), {
+  labels: D.unanimity.buckets, values: D.unanimity.p_correct,
+  unit: "%", showValues: true, digits: 1,
+  color: ["var(--s2)", "var(--s3)", "var(--status-critical)"],
+});
+C.bar(document.getElementById("c-n5"), {
+  labels: Object.keys(D.n5), values: Object.values(D.n5),
+  unit: "%", showValues: true, digits: 1, color: "var(--s5)",
+});
+C.table(document.getElementById("t-cal"),
+  [{ key: "bin", label: "Agreement bin" }, { key: "agree", label: "Mean agreement", num: true },
+   { key: "acc", label: "Empirical accuracy", num: true }, { key: "n", label: "Problems", num: true },
+   { key: "gap", label: "Overconfidence", num: true }],
+  D.calibration.labels.map((b, i) => ({
+    bin: b,
+    agree: D.calibration.agreement[i] === null ? "-" : D.calibration.agreement[i] + "%",
+    acc: D.calibration.accuracy[i] === null ? "-" : D.calibration.accuracy[i] + "%",
+    n: D.calibration.count[i],
+    gap: D.calibration.agreement[i] === null ? "-" :
+      (D.calibration.agreement[i] - D.calibration.accuracy[i]).toFixed(1) + " pts",
+  })));
+</script>
+</body>
+</html>
