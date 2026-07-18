@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Gateway</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 10</div>
+    <h1>LLM Gateway</h1>
+    <p>A real stdlib HTTP gateway load-tested over localhost: auth, semantic cache, routing, rate limiting, retries, fallbacks, circuit breaker, and cost accounting. A backend brownout is injected mid-run.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Latency: healthy vs brownout phase</h2>
+      <p class="sub">p50 and p95 per phase (cumulative snapshot at each phase end)</p>
+      <div id="c-phase"></div>
+    </div>
+    <div class="card">
+      <h2>HTTP status distribution</h2>
+      <p class="sub">the brownout produces retried 200s and some 502s</p>
+      <div id="c-status"></div>
+    </div>
+    <div class="card">
+      <h2>Resilience events</h2>
+      <p class="sub">what the reliability machinery did during the run</p>
+      <div id="c-events"></div>
+    </div>
+    <div class="card">
+      <h2>Backend traffic and cost</h2>
+      <p class="sub">calls and spend per backend model</p>
+      <div id="c-models"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Recent request traces</h2>
+    <p class="sub">last requests with stage timings, cache result, and fallback decisions</p>
+    <div id="t-traces"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, M = D.metrics;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Throughput", v: D.rps + " req/s", d: D.n_requests + " requests, concurrency " + D.concurrency },
+  { k: "Cache hit rate", v: M.cache_hit_pct + "%", dir: "up" },
+  { k: "p95 latency", v: M.p95_ms + " ms", d: "p50 " + M.p50_ms + " ms" },
+  { k: "Total cost", v: "$" + M.cost_usd, d: (M.tokens_in + M.tokens_out).toLocaleString() + " tokens" },
+  { k: "Errors", v: M.errors, d: M.retries + " retries, " + M.fallbacks + " fallbacks",
+    dir: M.errors > 0 ? "down" : "up" },
+]);
+
+C.groupedBar(document.getElementById("c-phase"), {
+  labels: D.timeline.map(t => t.phase),
+  series: [
+    { name: "p50 (ms)", values: D.timeline.map(t => t.p50_ms) },
+    { name: "p95 (ms)", values: D.timeline.map(t => t.p95_ms), color: "var(--s6)" },
+  ], unit: "ms",
+});
+const codes = Object.keys(D.status_hist);
+C.bar(document.getElementById("c-status"), {
+  labels: codes, values: codes.map(c => D.status_hist[c]),
+  showValues: true, digits: 0,
+  color: codes.map(c => c === "200" ? "var(--s2)" : (c === "429" ? "var(--s3)" : "var(--status-critical)")),
+});
+C.bar(document.getElementById("c-events"), {
+  labels: ["retries", "fallbacks", "breaker rejects", "rate limited", "errors"],
+  values: [M.retries, M.fallbacks, M.breaker_rejects, M.rate_limited, M.errors],
+  showValues: true, digits: 0, color: "var(--s5)",
+});
+const models = Object.keys(M.per_model);
+C.groupedBar(document.getElementById("c-models"), {
+  labels: models,
+  series: [
+    { name: "calls", values: models.map(m => M.per_model[m].calls) },
+    { name: "failures", values: models.map(m => M.per_model[m].failures), color: "var(--s6)" },
+  ],
+});
+C.table(document.getElementById("t-traces"),
+  [{ key: "status", label: "Status" }, { key: "model", label: "Model" },
+   { key: "cache", label: "Cache" }, { key: "fb", label: "Fallback" },
+   { key: "be", label: "Backend ms", num: true }, { key: "total", label: "Total ms", num: true }],
+  M.recent_traces.slice(-15).reverse().map(t => ({
+    status: t.status === 200 ? '<span class="pill good">200</span>'
+          : '<span class="pill bad">' + t.status + "</span>",
+    model: t.model || "-", cache: t.cache || "-", fb: t.fallback || "-",
+    be: (t.stages && t.stages.backend_ms !== undefined) ? t.stages.backend_ms : "-",
+    total: t.total_ms,
+  })));
+</script>
+</body>
+</html>
