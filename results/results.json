@@ -1,253 +1,262 @@
 {
   "n_requests": 1200,
   "concurrency": 16,
-  "rps": 238.9,
+  "rps": 283.2,
   "metrics": {
     "requests": 1200,
-    "cache_hits": 313,
-    "cache_hit_pct": 26.1,
-    "rate_limited": 35,
+    "cache_hits": 320,
+    "cache_hit_pct": 26.7,
+    "rate_limited": 16,
     "auth_failures": 0,
     "validation_rejects": 0,
-    "retries": 162,
-    "fallbacks": 58,
+    "retries": 170,
+    "fallbacks": 40,
     "breaker_rejects": 0,
-    "errors": 1,
-    "p50_ms": 18.67,
-    "p95_ms": 124.71,
-    "p99_ms": 205.71,
-    "cost_usd": 0.3068,
-    "tokens_in": 99646,
-    "tokens_out": 108379,
+    "errors": 0,
+    "p50_ms": 18.79,
+    "p95_ms": 132.88,
+    "p99_ms": 206.52,
+    "cost_usd": 0.323,
+    "tokens_in": 101193,
+    "tokens_out": 107986,
     "per_model": {
       "small-fast": {
-        "calls": 413,
-        "failures": 8,
-        "cost": 0.0049359
+        "calls": 403,
+        "failures": 2,
+        "cost": 0.00459096
       },
       "large-smart": {
-        "calls": 438,
-        "failures": 179,
-        "cost": 0.30182400000000004
+        "calls": 461,
+        "failures": 191,
+        "cost": 0.31839120000000004
       }
     },
     "recent_traces": [
       {
         "stages": {},
-        "total_ms": 0.01,
+        "total_ms": 0.02,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.35,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.05,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.26,
         "status": 429
       },
       {
         "stages": {
-          "auth_ms": 0.003,
-          "backend_ms": 15.72
+          "auth_ms": 0.003
+        },
+        "cache": "hit",
+        "total_ms": 0.09,
+        "status": 200
+      },
+      {
+        "stages": {},
+        "total_ms": 0.24,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.01,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.01,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.01,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.01,
+        "status": 429
+      },
+      {
+        "stages": {},
+        "total_ms": 0.28,
+        "status": 429
+      },
+      {
+        "stages": {
+          "auth_ms": 0.004,
+          "backend_ms": 13.44
         },
         "cache": "miss",
         "model": "small-fast",
-        "total_ms": 15.75,
+        "total_ms": 13.5,
         "status": 200
       },
       {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
         "stages": {
-          "auth_ms": 0.003,
-          "backend_ms": 20.46
-        },
-        "cache": "miss",
-        "model": "small-fast",
-        "total_ms": 20.49,
-        "status": 200
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {},
-        "total_ms": 0.01,
-        "status": 429
-      },
-      {
-        "stages": {
-          "auth_ms": 0.003,
-          "backend_ms": 37.04
+          "auth_ms": 0.006,
+          "backend_ms": 37.75
         },
         "cache": "miss",
         "model": "large-smart",
-        "total_ms": 37.07,
+        "total_ms": 104.52,
         "status": 200
       },
       {
         "stages": {
-          "auth_ms": 0.003,
-          "backend_ms": 45.99
-        },
-        "cache": "miss",
-        "model": "large-smart",
-        "total_ms": 46.03,
-        "status": 200
-      },
-      {
-        "stages": {
-          "auth_ms": 0.008,
-          "backend_ms": 51.27
+          "auth_ms": 0.006,
+          "backend_ms": 12.86
         },
         "cache": "miss",
         "model": "large-smart",
         "fallback": "small-fast",
-        "total_ms": 71.76,
+        "total_ms": 175.3,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 13.37
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "fallback": "small-fast",
+        "total_ms": 81.31,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 35.69
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 35.73,
         "status": 200
       },
       {
         "stages": {
           "auth_ms": 0.004,
-          "backend_ms": 64.55
+          "backend_ms": 55.83
         },
         "cache": "miss",
         "model": "large-smart",
-        "total_ms": 143.9,
+        "total_ms": 127.01,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 57.98
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 204.68,
         "status": 200
       },
       {
         "stages": {
           "auth_ms": 0.002,
-          "backend_ms": 46.08
+          "backend_ms": 58.08
         },
         "cache": "miss",
         "model": "large-smart",
-        "total_ms": 46.11,
-        "status": 200
-      },
-      {
-        "stages": {
-          "auth_ms": 0.002,
-          "backend_ms": 45.27
-        },
-        "cache": "miss",
-        "model": "large-smart",
-        "total_ms": 45.3,
-        "status": 200
-      },
-      {
-        "stages": {
-          "auth_ms": 0.003,
-          "backend_ms": 51.64
-        },
-        "cache": "miss",
-        "model": "large-smart",
-        "total_ms": 95.31,
-        "status": 200
-      },
-      {
-        "stages": {
-          "auth_ms": 0.002,
-          "backend_ms": 76.49
-        },
-        "cache": "miss",
-        "model": "large-smart",
-        "total_ms": 127.58,
+        "total_ms": 132.53,
         "status": 200
       },
       {
         "stages": {
           "auth_ms": 0.004,
-          "backend_ms": 53.34
+          "backend_ms": 58.59
         },
         "cache": "miss",
         "model": "large-smart",
-        "total_ms": 183.54,
+        "total_ms": 58.65,
         "status": 200
       },
       {
         "stages": {
-          "auth_ms": 0.009,
-          "backend_ms": 72.55
+          "auth_ms": 0.006,
+          "backend_ms": 71.41
         },
         "cache": "miss",
         "model": "large-smart",
-        "total_ms": 184.18,
+        "total_ms": 71.5,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 62.74
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 142.51,
         "status": 200
       },
       {
         "stages": {
           "auth_ms": 0.004,
-          "backend_ms": 15.1
+          "backend_ms": 38.69
         },
         "cache": "miss",
-        "model": "small-fast",
-        "total_ms": 15.15,
+        "model": "large-smart",
+        "total_ms": 90.75,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 15.08
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "fallback": "small-fast",
+        "total_ms": 201.02,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.01,
+          "backend_ms": 68.91
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 214.54,
         "status": 200
       }
     ]
   },
   "status_hist": {
-    "200": 1164,
-    "502": 1,
-    "429": 35
+    "200": 1184,
+    "429": 16
   },
   "timeline": [
     {
       "phase": "healthy",
-      "secs": 2.07,
-      "p50_ms": 21.08,
-      "p95_ms": 72.42,
-      "cache_hit_pct": 22.7,
+      "secs": 2.19,
+      "p50_ms": 20.48,
+      "p95_ms": 71.65,
+      "cache_hit_pct": 23.0,
       "fallbacks": 0,
       "errors": 0
     },
     {
       "phase": "brownout",
-      "secs": 2.95,
-      "p50_ms": 18.67,
-      "p95_ms": 124.71,
-      "cache_hit_pct": 26.1,
-      "fallbacks": 58,
-      "errors": 1
+      "secs": 2.05,
+      "p50_ms": 18.79,
+      "p95_ms": 132.88,
+      "cache_hit_pct": 26.7,
+      "fallbacks": 40,
+      "errors": 0
     }
   ]
 }
