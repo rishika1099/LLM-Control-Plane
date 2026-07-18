@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context-Window Stress Tester</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 09</div>
+    <h1>Context-Window Stress Tester</h1>
+    <p>Synthetic needle-in-haystack documents from 1k to 128k tokens: retrieval by depth, multi-hop joins, instruction retention, distractors, and the latency and memory bill.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Lost in the middle: accuracy by needle depth x context length</h2>
+    <p class="sub">retrieval accuracy (%); edges survive, mid-document recall decays with length</p>
+    <div id="c-heat"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Multi-hop resolution vs length</h2>
+      <p class="sub">answer requires joining facts from distant sections</p>
+      <div id="c-hops"></div>
+    </div>
+    <div class="card">
+      <h2>Instruction retention</h2>
+      <p class="sub">instruction at position 0, task at the end of the context</p>
+      <div id="c-ret"></div>
+    </div>
+    <div class="card">
+      <h2>Distractor sensitivity at 32k</h2>
+      <p class="sub">near-miss facts (same entity, wrong value) in the haystack</p>
+      <div id="c-dis"></div>
+    </div>
+    <div class="card">
+      <h2>The bill: TTFT and KV memory vs length</h2>
+      <p class="sub">from the same analytical model as project 01</p>
+      <div id="c-cost"></div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Mid-depth drop, 1k to 128k", v: "-" + h.mid_drop_pts + " pts", d: "needle at 50% depth", dir: "down" },
+  { k: "Edge-depth drop, 1k to 128k", v: "-" + h.edge_drop_pts + " pts", d: "needle at 0% depth" },
+  { k: "4-hop accuracy at 128k", v: h.hop4_acc_128k + "%", dir: "down" },
+  { k: "KV cache at 128k", v: h.kv_gb_128k + " GB", d: "7B model, fp16 cache" },
+]);
+
+C.heatmap(document.getElementById("c-heat"), {
+  rows: D.heat.depths.map(d => "depth " + d), cols: D.heat.lengths,
+  values: D.heat.values, showValues: true, digits: 0, unit: "accuracy %",
+  min: 40, max: 100, xLabel: "context length (tokens)",
+});
+C.line(document.getElementById("c-hops"), {
+  x: D.hops.lengths,
+  series: Object.keys(D.hops.series).map(k => ({ name: k, values: D.hops.series[k] })),
+  unit: "%", xLabel: "context length", yMax: 100,
+});
+C.line(document.getElementById("c-ret"), {
+  x: D.retention.lengths,
+  series: [{ name: "instruction followed", values: D.retention.acc }],
+  unit: "%", xLabel: "context length", yMax: 100,
+});
+C.bar(document.getElementById("c-dis"), {
+  labels: D.distract.counts.map(c => c + " distractors"), values: D.distract.acc,
+  unit: "%", showValues: true, digits: 1,
+  color: ["var(--s2)", "var(--s3)", "var(--status-critical)"],
+});
+C.line(document.getElementById("c-cost"), {
+  x: D.cost.lengths,
+  series: [
+    { name: "TTFT (ms)", values: D.cost.ttft_ms },
+    { name: "KV memory (GB x100)", values: D.cost.kv_gb.map(v => +(v * 100).toFixed(0)), color: "var(--s5)" },
+  ], xLabel: "context length",
+});
+</script>
+</body>
+</html>
