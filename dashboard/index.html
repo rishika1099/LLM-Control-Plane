@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Failure Minimizer</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 08</div>
+    <h1>LLM Failure Minimizer</h1>
+    <p>Delta debugging (ddmin) over prompt segments: shrink a failing prompt to the smallest sub-prompt that still fails, so the trigger becomes obvious.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Prompt size: original vs minimal</h2>
+      <p class="sub">tokens per case</p>
+      <div id="c-tokens"></div>
+    </div>
+    <div class="card">
+      <h2>Oracle calls per case</h2>
+      <p class="sub">each call is one model invocation; role-aware pass keeps this small</p>
+      <div id="c-calls"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Failure triggers found</h2>
+    <p class="sub">the segments that survived minimization are the reproduction</p>
+    <div id="triggers"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Average reduction", v: h.avg_reduction_pct + "%", d: "of prompt tokens removed", dir: "up" },
+  { k: "Best reduction", v: h.max_reduction_pct + "%", dir: "up" },
+  { k: "Avg oracle calls", v: h.avg_oracle_calls, d: "model invocations per minimization" },
+]);
+
+C.groupedBar(document.getElementById("c-tokens"), {
+  labels: D.cases.map(c => c.case),
+  series: [
+    { name: "original", values: D.cases.map(c => c.orig_tokens) },
+    { name: "minimal", values: D.cases.map(c => c.min_tokens), color: "var(--s2)" },
+  ], unit: "tokens",
+});
+C.bar(document.getElementById("c-calls"), {
+  labels: D.cases.map(c => c.case), values: D.cases.map(c => c.oracle_calls),
+  showValues: true, digits: 0, color: "var(--s5)",
+});
+
+const wrap = document.getElementById("triggers");
+D.cases.forEach(c => {
+  const div = document.createElement("div");
+  div.style.marginBottom = "14px";
+  div.innerHTML = "<strong>" + c.case + "</strong> " +
+    '<span class="pill warn">' + c.orig_segments + " segments to " + c.min_segments + "</span>" +
+    "<table class='data' style='margin-top:6px'>" +
+    c.trigger.map(t => "<tr><td style='width:110px;color:var(--ink-muted)'>" + t.role + "</td><td>" +
+      t.text.replace(/</g, "&lt;") + "</td></tr>").join("") + "</table>";
+  wrap.appendChild(div);
+});
+</script>
+</body>
+</html>
