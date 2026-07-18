@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InferRoute</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 03</div>
+    <h1>InferRoute</h1>
+    <p>Adaptive model routing over a 4,000-request mixed workload: cost, latency, and accuracy per policy versus always using the largest model.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Accuracy by policy</h2>
+      <p class="sub">share of requests answered correctly</p>
+      <div id="c-acc"></div>
+    </div>
+    <div class="card">
+      <h2>Cost per 1k requests</h2>
+      <p class="sub">USD, blended input + output tokens</p>
+      <div id="c-cost"></div>
+    </div>
+    <div class="card">
+      <h2>Latency by policy</h2>
+      <p class="sub">mean and p95 per request</p>
+      <div id="c-lat"></div>
+    </div>
+    <div class="card">
+      <h2>Cost vs accuracy frontier</h2>
+      <p class="sub">up and to the left is better</p>
+      <div id="c-frontier"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Router traffic distribution</h2>
+      <p class="sub">where the router actually sends requests</p>
+      <div id="c-traffic"></div>
+    </div>
+    <div class="card">
+      <h2>Workload task mix</h2>
+      <p class="sub">requests per task type in the replayed workload</p>
+      <div id="c-mix"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Policy summary</h2>
+    <div id="t-summary"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, S = D.summary;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Cost saving vs always-large", v: h.cost_saving_pct + "%", dir: "up", d: "router policy" },
+  { k: "Mean latency saving", v: h.latency_saving_pct + "%", dir: "up" },
+  { k: "Accuracy gap", v: h.accuracy_gap_pts + " pts", d: "router vs always-large" },
+  { k: "Escalation rate", v: h.escalation_pct + "%", d: "requests bumped to a bigger model" },
+]);
+
+const P = D.policies;
+C.bar(document.getElementById("c-acc"), {
+  labels: P, values: P.map(p => S[p].accuracy_pct), unit: "%", showValues: true, digits: 1,
+  color: P.map(p => p === "router" ? "var(--s1)" : "var(--s3)"),
+});
+C.bar(document.getElementById("c-cost"), {
+  labels: P, values: P.map(p => S[p].cost_per_1k), unit: "$/1k", showValues: true, digits: 2,
+  color: P.map(p => p === "router" ? "var(--s1)" : "var(--s3)"),
+});
+C.groupedBar(document.getElementById("c-lat"), {
+  labels: P,
+  series: [
+    { name: "mean (ms)", values: P.map(p => S[p].mean_latency_ms) },
+    { name: "p95 (ms)", values: P.map(p => S[p].p95_latency_ms), color: "var(--s5)" },
+  ], unit: "ms",
+});
+C.scatter(document.getElementById("c-frontier"), {
+  points: P.map(p => ({ x: S[p].cost_per_1k, y: S[p].accuracy_pct, label: p })),
+  xLabel: "cost per 1k ($)", yUnit: "accuracy %", labelPoints: true,
+});
+C.bar(document.getElementById("c-traffic"), {
+  labels: D.models, values: D.models.map(m => S.router.model_counts[m]),
+  showValues: true, digits: 0, color: "var(--s2)",
+});
+C.bar(document.getElementById("c-mix"), {
+  labels: Object.keys(D.task_mix).map(t => t.replace("_", " ")),
+  values: Object.values(D.task_mix), showValues: true, digits: 0, color: "var(--s5)",
+});
+C.table(document.getElementById("t-summary"),
+  [{ key: "p", label: "Policy" }, { key: "acc", label: "Accuracy", num: true },
+   { key: "cost", label: "Cost/1k", num: true }, { key: "mean", label: "Mean ms", num: true },
+   { key: "p95", label: "p95 ms", num: true }, { key: "esc", label: "Escalations", num: true },
+   { key: "fail", label: "Failures", num: true }],
+  P.map(p => ({ p, acc: S[p].accuracy_pct + "%", cost: "$" + S[p].cost_per_1k,
+                mean: S[p].mean_latency_ms, p95: S[p].p95_latency_ms,
+                esc: S[p].escalation_pct + "%", fail: S[p].failure_pct + "%" })));
+</script>
+</body>
+</html>

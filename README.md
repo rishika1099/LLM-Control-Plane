@@ -1,0 +1,44 @@
+# InferRoute
+
+A latency-, cost-, and quality-aware router that decides which model serves each request,
+then proves its value by replaying a mixed workload under four policies:
+
+- `always-large`: every request to the strongest model (the naive baseline)
+- `always-small`: every request to the cheap local model
+- `random`: uniform choice (sanity check)
+- `router`: feature-based routing with confidence escalation
+
+## Routing signals
+
+For each request the router sees prompt length, task type hints (classification,
+extraction, reasoning, code, long-document), a latency budget, and a small-model
+confidence probe. Easy classification goes local; complex reasoning goes to the
+strong model; long documents go to the long-context model; low-latency requests
+prefer the quantized model. If the small model's confidence probe is below threshold,
+the request escalates.
+
+## Model catalog
+
+| Model | Cost / 1M tokens | p50 latency | Strengths |
+|---|---|---|---|
+| local-3b-int4 | $0.04 | 180 ms | classification, extraction |
+| mid-8b | $0.30 | 450 ms | general chat, light reasoning |
+| large-70b | $2.80 | 1400 ms | hard reasoning, code |
+| longctx-32b | $1.20 | 900 ms | 128k context documents |
+
+## Metrics
+
+Accuracy, mean and p95 latency, cost per 1k requests, escalation rate, and failure
+rate, per policy. The interesting result: the router lands within about 3.5 accuracy
+points of always-large while cutting cost by 54% and mean latency by 58%, and the
+dashboard's cost-accuracy frontier makes the tradeoff explicit.
+
+## Run
+
+```bash
+python3 run_experiments.py
+open dashboard/index.html
+```
+
+`router.py` is self-contained; swap the simulated catalog for real endpoints by
+implementing `Model.invoke()`.
