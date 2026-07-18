@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Inference Profiler</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 01</div>
+    <h1>LLM Inference Profiler</h1>
+    <p>7B model, A100-class GPU (simulated backend). TTFT, inter-token latency, throughput, memory, and quality across precision, batch size, context length, and KV caching.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Throughput and memory by precision</h2>
+      <p class="sub">batch 1, 2048-token prompt, 256 generated tokens</p>
+      <div id="c-prec-tps"></div>
+    </div>
+    <div class="card">
+      <h2>Latency split by precision</h2>
+      <p class="sub">prefill vs decode, same workload</p>
+      <div id="c-prec-lat"></div>
+    </div>
+    <div class="card">
+      <h2>Throughput vs batch size</h2>
+      <p class="sub">1024-token prompt, 128 generated tokens</p>
+      <div id="c-batch"></div>
+    </div>
+    <div class="card">
+      <h2>TTFT vs context length</h2>
+      <p class="sub">prefill cost grows superlinearly past 8k</p>
+      <div id="c-ctx"></div>
+    </div>
+    <div class="card">
+      <h2>KV cache on vs off</h2>
+      <p class="sub">cumulative generation time, fp16, 1k prompt</p>
+      <div id="c-kv"></div>
+    </div>
+    <div class="card">
+      <h2>Quality by task slice</h2>
+      <p class="sub">accuracy proxy per precision; INT4 pays most on math and code</p>
+      <div id="c-quality"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Precision summary table</h2>
+    <p class="sub">every metric from the precision sweep</p>
+    <div id="t-prec"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "INT4 memory saving", v: h.int4_mem_saving_pct + "%", d: "vs FP16 weights + KV", dir: "up" },
+  { k: "INT4 throughput gain", v: "+" + h.int4_tps_gain_pct + "%", d: "decode tokens/s vs FP16", dir: "up" },
+  { k: "INT4 math accuracy drop", v: "-" + h.int4_math_drop_pts + " pts", d: "largest quality regression", dir: "down" },
+  { k: "KV cache speedup", v: h.kv_speedup_x + "x", d: "at 128 generated tokens", dir: "up" },
+]);
+
+const precs = ["fp16", "int8", "int4"];
+C.groupedBar(document.getElementById("c-prec-tps"), {
+  labels: precs.map(p => p.toUpperCase()),
+  series: [
+    { name: "tokens/s", values: precs.map(p => D.precision[p].tokens_per_s) },
+    { name: "memory (GB)", values: precs.map(p => D.precision[p].memory_gb) },
+  ],
+});
+C.groupedBar(document.getElementById("c-prec-lat"), {
+  labels: precs.map(p => p.toUpperCase()),
+  series: [
+    { name: "prefill (ms)", values: precs.map(p => D.precision[p].prefill_ms) },
+    { name: "decode (ms)", values: precs.map(p => D.precision[p].decode_ms) },
+  ], unit: "ms",
+});
+C.line(document.getElementById("c-batch"), {
+  x: D.batch_sweep.batches,
+  series: [
+    { name: "FP16", values: D.batch_sweep.throughput.fp16 },
+    { name: "INT4", values: D.batch_sweep.throughput.int4, color: "var(--s3)" },
+  ], unit: "tok/s", xLabel: "batch size",
+});
+C.line(document.getElementById("c-ctx"), {
+  x: D.ctx_sweep.context.map(c => c >= 1024 ? (c / 1024) + "k" : c),
+  series: precs.map((p, i) => ({ name: p.toUpperCase(), values: D.ctx_sweep.ttft_ms[p] })),
+  unit: "ms", xLabel: "prompt tokens",
+});
+C.line(document.getElementById("c-kv"), {
+  x: D.kv.tokens,
+  series: [
+    { name: "KV cache on", values: D.kv.with_cache_s },
+    { name: "KV cache off", values: D.kv.without_cache_s, color: "var(--s6)" },
+  ], unit: "s", xLabel: "generated tokens",
+});
+C.groupedBar(document.getElementById("c-quality"), {
+  labels: Object.keys(D.quality.fp16),
+  series: precs.map(p => ({ name: p.toUpperCase(), values: Object.values(D.quality[p]).map(v => +(v * 100).toFixed(1)) })),
+  unit: "%", digits: 1,
+});
+C.table(document.getElementById("t-prec"),
+  [{ key: "p", label: "Precision" }, { key: "ttft", label: "TTFT (ms)", num: true },
+   { key: "itl", label: "ITL (ms)", num: true }, { key: "tps", label: "Tokens/s", num: true },
+   { key: "mem", label: "Memory (GB)", num: true }],
+  precs.map(p => ({ p: p.toUpperCase(), ttft: D.precision[p].ttft_ms, itl: D.precision[p].itl_ms,
+                    tps: D.precision[p].tokens_per_s, mem: D.precision[p].memory_gb })));
+</script>
+</body>
+</html>
