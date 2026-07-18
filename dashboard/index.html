@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Output Reliability Harness</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 06</div>
+    <h1>LLM Output Reliability Harness</h1>
+    <p>3,000 structured-output requests per approach, with injected real-world faults. Which mitigation stack makes JSON outputs production-safe, and what still slips through.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Valid output rate by approach</h2>
+    <p class="sub">with and without the repair pipeline</p>
+    <div id="c-valid"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Repair stages that actually fired</h2>
+      <p class="sub">plain-prompting + repair, hits per stage across all requests</p>
+      <div id="c-stages"></div>
+    </div>
+    <div class="card">
+      <h2>Semantic escapes (the dangerous case)</h2>
+      <p class="sub">output validated against the schema but was semantically wrong (injection set amount to 0)</p>
+      <div id="c-escape"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Fault frequency in raw plain-prompting output</h2>
+    <p class="sub">what the injector produced before any mitigation</p>
+    <div id="c-faults"></div>
+  </div>
+
+  <div class="card">
+    <h2>Full comparison</h2>
+    <div id="t-all"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, R = D.results;
+const h = D.headline;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Plain prompting, valid", v: h.plain_valid + "%", d: "no mitigation", dir: "down" },
+  { k: "Plain + repair, valid", v: h.plain_repaired_valid + "%", d: "repair pipeline recovers most syntax faults", dir: "up" },
+  { k: "Best stack", v: h.best_valid + "%", d: h.best_approach },
+  { k: "Escapes past grammar constraints", v: h.escape_note + "%", d: "valid JSON, wrong meaning: schema checks are not enough", dir: "down" },
+]);
+
+C.groupedBar(document.getElementById("c-valid"), {
+  labels: D.approaches,
+  series: [
+    { name: "no repair", values: D.approaches.map(a => R[a].valid_pct) },
+    { name: "+ repair", values: D.approaches.map(a => R[a + " + repair"].valid_pct), color: "var(--s2)" },
+  ], unit: "%", height: 250,
+});
+
+const st = R["plain-prompting + repair"].stage_hits;
+C.bar(document.getElementById("c-stages"), {
+  labels: Object.keys(st).map(k => k.replace(/_/g, " ")), values: Object.values(st),
+  showValues: true, digits: 0, color: "var(--s5)",
+});
+
+const names = Object.keys(R);
+C.bar(document.getElementById("c-escape"), {
+  labels: D.approaches, values: D.approaches.map(a => R[a + " + repair"].semantic_escape_pct),
+  unit: "%", showValues: true, digits: 2, color: "var(--status-critical)", height: 230,
+});
+
+const faults = R["plain-prompting"].faults;
+const fk = Object.keys(faults).filter(k => k !== "none");
+C.bar(document.getElementById("c-faults"), {
+  labels: fk.map(k => k.replace(/_/g, " ")), values: fk.map(k => faults[k]),
+  showValues: true, digits: 0, color: "var(--s3)", height: 240,
+});
+
+C.table(document.getElementById("t-all"),
+  [{ key: "a", label: "Approach" }, { key: "valid", label: "Valid", num: true },
+   { key: "first", label: "Clean first try", num: true }, { key: "retry", label: "Retried", num: true },
+   { key: "esc", label: "Semantic escapes", num: true }],
+  names.map(a => ({ a, valid: R[a].valid_pct + "%", first: R[a].clean_first_try_pct + "%",
+                    retry: R[a].retry_pct + "%", esc: R[a].semantic_escape_pct + "%" })));
+</script>
+</body>
+</html>
