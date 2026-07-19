@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real Cross-Model Benchmark</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / Real Benchmark</div>
+    <h1>Real Cross-Model Benchmark</h1>
+    <p id="subtitle">Live measurements against OpenAI, Claude, Gemini, and Grok: reasoning accuracy on known-answer problems, real streaming latency and throughput, and structured-output validity.</p>
+  </header>
+
+  <div id="empty" style="display:none">
+    <div class="card">
+      <h2>No results yet</h2>
+      <p class="sub">Run the benchmark first, then reload:</p>
+      <pre style="overflow-x:auto"><code>cd real-benchmark
+cp keys.env.example keys.env      # paste your API keys into keys.env
+set -a; source keys.env; set +a
+python3 bench_real.py</code></pre>
+    </div>
+  </div>
+
+  <div id="content" style="display:none">
+    <div class="tiles" id="tiles"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Reasoning accuracy</h2>
+        <p class="sub">grade-school word problems with exact answers</p>
+        <div id="c-reasoning"></div>
+      </div>
+      <div class="card">
+        <h2>Structured-output validity</h2>
+        <p class="sub">share of responses that parse and match the required JSON schema</p>
+        <div id="c-structured"></div>
+      </div>
+      <div class="card">
+        <h2>Throughput</h2>
+        <p class="sub">output tokens per second (measured)</p>
+        <div id="c-tps"></div>
+      </div>
+      <div class="card">
+        <h2>Latency</h2>
+        <p class="sub">time to first token and total response time</p>
+        <div id="c-latency"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Full results</h2>
+      <div id="t-all"></div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js" onerror="window.DATA=null"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+if (!D || !D.models || !D.models.length) {
+  document.getElementById("empty").style.display = "block";
+} else {
+  document.getElementById("content").style.display = "block";
+  document.getElementById("subtitle").textContent += "  Generated " + D.generated_at + ".";
+  const M = D.models, R = D.results;
+  const short = m => m.length > 22 ? m.split(":")[1] || m : m;
+
+  const bestAcc = M.reduce((a, b) => R[a].reasoning.accuracy_pct >= R[b].reasoning.accuracy_pct ? a : b);
+  const fastest = M.filter(m => R[m].latency.tokens_per_s != null)
+    .reduce((a, b) => R[a].latency.tokens_per_s >= R[b].latency.tokens_per_s ? a : b, M[0]);
+  C.tiles(document.getElementById("tiles"), [
+    { k: "Models tested", v: M.length, d: D.counts.reasoning + " reasoning + " + D.counts.structured + " structured" },
+    { k: "Best reasoning", v: R[bestAcc].reasoning.accuracy_pct + "%", d: short(bestAcc), dir: "up" },
+    { k: "Fastest throughput", v: (R[fastest].latency.tokens_per_s || "-") + " tok/s", d: short(fastest), dir: "up" },
+    { k: "Eval type", v: "Real", d: "live API calls, verifiable answers" },
+  ]);
+
+  C.bar(document.getElementById("c-reasoning"), {
+    labels: M.map(short), values: M.map(m => R[m].reasoning.accuracy_pct),
+    unit: "%", showValues: true, digits: 1, color: "var(--s1)",
+  });
+  C.bar(document.getElementById("c-structured"), {
+    labels: M.map(short), values: M.map(m => R[m].structured.valid_pct),
+    unit: "%", showValues: true, digits: 1, color: "var(--s2)",
+  });
+  C.bar(document.getElementById("c-tps"), {
+    labels: M.map(short), values: M.map(m => R[m].latency.tokens_per_s || 0),
+    unit: "tok/s", showValues: true, digits: 1, color: "var(--s3)",
+  });
+  C.groupedBar(document.getElementById("c-latency"), {
+    labels: M.map(short),
+    series: [
+      { name: "TTFT (ms)", values: M.map(m => R[m].latency.ttft_ms || 0) },
+      { name: "total (ms)", values: M.map(m => R[m].latency.total_ms || 0), color: "var(--s5)" },
+    ], unit: "ms",
+  });
+  C.table(document.getElementById("t-all"),
+    [{ key: "m", label: "Model" }, { key: "acc", label: "Reasoning", num: true },
+     { key: "js", label: "JSON valid", num: true }, { key: "ttft", label: "TTFT ms", num: true },
+     { key: "tps", label: "Tokens/s", num: true }, { key: "err", label: "Errors", num: true }],
+    M.map(m => ({ m, acc: R[m].reasoning.accuracy_pct + "%", js: R[m].structured.valid_pct + "%",
+                  ttft: R[m].latency.ttft_ms ?? "-", tps: R[m].latency.tokens_per_s ?? "-",
+                  err: R[m].reasoning.errors + R[m].structured.errors })));
+}
+</script>
+</body>
+</html>
