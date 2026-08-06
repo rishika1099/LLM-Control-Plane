@@ -1,5 +1,11 @@
 # LLM Failure Minimizer
 
+> **These results are REAL.** Measured 2026-08-05 22:53 via live API calls against
+> **gpt-4o-mini, claude-haiku-4-5, grok-4.3** (real ddmin search, live model as failure oracle). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+> The original simulated runner is kept alongside for the zero-cost/no-key path.
+
+
 Test-case minimization for LLM prompts, inspired by compiler bug reduction (ddmin /
 C-Reduce). Given a long prompt that makes a model fail, find the smallest sub-prompt
 that still reproduces the failure, so a developer can see the actual trigger.
