@@ -1,5 +1,11 @@
 # Self-Consistency and Reasoning Calibration Lab
 
+> **These results are REAL.** Measured 2026-08-05 20:38 via live API calls against
+> **gpt-4o-mini, claude-haiku-4-5, grok-4.3** (12 multi-step problems x 5 sampled chains). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+> The original simulated runner is kept alongside for the zero-cost/no-key path.
+
+
 When five reasoning chains agree, how often are they actually right? This lab generates
 multiple reasoning paths per problem, measures agreement, and tests whether agreement
 is a calibrated confidence signal.

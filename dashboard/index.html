@@ -11,90 +11,119 @@
   <header class="page-head">
     <div class="crumb">LLM Systems Portfolio / 07</div>
     <h1>Self-Consistency and Calibration Lab</h1>
-    <p>1,000 problems, multiple reasoning chains each. Does agreement across chains actually predict correctness, and which selection strategy earns its token cost?</p>
+    <p id="sub">When several independently sampled reasoning chains agree, how often are they actually right? Measured against <strong>real models</strong>.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
 
-  <div class="grid2">
-    <div class="card">
-      <h2>Accuracy vs number of chains</h2>
-      <p class="sub">gains saturate around n=9 while cost grows linearly</p>
-      <div id="c-n"></div>
-    </div>
-    <div class="card">
-      <h2>Calibration: agreement vs accuracy</h2>
-      <p class="sub">n=5 majority; the gap between the two lines is miscalibration</p>
-      <div id="c-cal"></div>
-    </div>
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>Method note</h2>
+    <p class="sub" style="margin:0">Problems instruct the model to <em>reply with only the number</em>, so this measures direct multi-step computation <strong>without</strong> chain-of-thought. That is deliberately harsh on smaller models, which answer in a token or two and get it wrong. Read these as "accuracy under a terse-answer constraint", not general capability.</p>
   </div>
 
   <div class="grid2">
     <div class="card">
-      <h2>P(correct | all 5 chains agree)</h2>
-      <p class="sub">unanimity is not certainty: wrong chains share the same tempting distractor</p>
-      <div id="c-unani"></div>
+      <h2>Single chain vs majority vote</h2>
+      <p class="sub">does voting across chains actually buy accuracy?</p>
+      <div id="c-vote"></div>
     </div>
     <div class="card">
-      <h2>Strategy accuracy at n=5</h2>
-      <p class="sub">same chains, different selection rules</p>
-      <div id="c-n5"></div>
+      <h2>When all chains agree, is it right?</h2>
+      <p class="sub">accuracy on unanimously-agreed problems — the key calibration question</p>
+      <div id="c-unan"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>Calibration table</h2>
-    <p class="sub">per agreement bin at n=5</p>
-    <div id="t-cal"></div>
+    <h2>Calibration: agreement claimed vs accuracy delivered</h2>
+    <p class="sub">a perfectly calibrated model would have these two bars equal at every agreement level</p>
+    <div id="c-cal"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Expected calibration error</h2>
+      <p class="sub">gap between agreement level and real accuracy (lower is better)</p>
+      <div id="c-ece"></div>
+    </div>
+    <div class="card">
+      <h2>Answer spread per problem</h2>
+      <p class="sub">distinct answers produced across the sampled chains</p>
+      <div id="c-spread"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Per-model summary</h2>
+    <div id="t-sum"></div>
   </div>
 </div>
 
 <script src="data.js"></script>
 <script src="charts.js"></script>
 <script>
-const D = window.DATA, C = window.Charts;
-const h = D.headline;
+const D = window.DATA, C = window.Charts, R = D.results;
+const M = D.models, short = m => m.split(":")[1] || m;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.n_problems} problems x ${D.chains} chains</strong> per model, ${D.generated_at}.`;
 
+const bestGain = M.reduce((a,b)=> R[a].gain_pts >= R[b].gain_pts ? a : b);
+const worstCal = M.reduce((a,b)=> R[a].ece_pct >= R[b].ece_pct ? a : b);
 C.tiles(document.getElementById("tiles"), [
-  { k: "Majority vote gain", v: "+" + h.majority_gain_pts + " pts", d: "vs single chain, n=5", dir: "up" },
-  { k: "P(correct | unanimous), hard", v: h.unanimous_hard_acc + "%", d: "agreement is not certainty", dir: "down" },
-  { k: "Expected calibration error", v: h.ece_pct + "%", d: "agreement read as confidence" },
-  { k: "Best strategy at n=5", v: h.best_n5_acc + "%", d: h.best_n5 },
+  { k: "Data source", v: "Real", d: "live sampled chains" },
+  { k: "Best voting gain", v: "+" + R[bestGain].gain_pts + " pts", d: short(bestGain), dir: "up" },
+  { k: "Worst calibration", v: R[worstCal].ece_pct + "% ECE", d: short(worstCal), dir: "down" },
+  { k: "Agreement ≠ truth", v: Math.min(...M.map(m => R[m].unanimous_correct_pct ?? 100)) + "%",
+    d: "lowest accuracy when all chains agreed", dir: "down" },
 ]);
 
-C.line(document.getElementById("c-n"), {
-  x: D.ns,
-  series: Object.keys(D.acc_vs_n).map(s => ({ name: s, values: D.acc_vs_n[s] })),
-  unit: "%", xLabel: "chains (n)", digits: 1, height: 260,
-});
-C.line(document.getElementById("c-cal"), {
-  x: D.calibration.labels,
+C.groupedBar(document.getElementById("c-vote"), {
+  labels: M.map(short),
   series: [
-    { name: "agreement (claimed confidence)", values: D.calibration.agreement },
-    { name: "empirical accuracy", values: D.calibration.accuracy, color: "var(--s6)" },
-  ], unit: "%", xLabel: "agreement bin", digits: 1, height: 260, yMax: 100,
+    { name: "single chain", values: M.map(m => R[m].single_chain_pct) },
+    { name: "majority vote", values: M.map(m => R[m].majority_vote_pct), color: "var(--s2)" },
+  ], unit: "%",
 });
-C.bar(document.getElementById("c-unani"), {
-  labels: D.unanimity.buckets, values: D.unanimity.p_correct,
+C.bar(document.getElementById("c-unan"), {
+  labels: M.map(short), values: M.map(m => R[m].unanimous_correct_pct ?? 0),
   unit: "%", showValues: true, digits: 1,
-  color: ["var(--s2)", "var(--s3)", "var(--status-critical)"],
+  color: M.map(m => (R[m].unanimous_correct_pct ?? 0) < 60 ? "var(--status-critical)"
+                   : (R[m].unanimous_correct_pct ?? 0) < 90 ? "var(--s3)" : "var(--s2)"),
 });
-C.bar(document.getElementById("c-n5"), {
-  labels: Object.keys(D.n5), values: Object.values(D.n5),
-  unit: "%", showValues: true, digits: 1, color: "var(--s5)",
+
+// calibration: for each model, agreement level vs empirical accuracy
+const allBuckets = [...new Set(M.flatMap(m => Object.keys(R[m].buckets)))].sort();
+C.groupedBar(document.getElementById("c-cal"), {
+  labels: allBuckets.map(b => "agree " + b),
+  series: M.flatMap((m,i) => ([
+    { name: short(m) + " accuracy", values: allBuckets.map(b => R[m].buckets[b]?.accuracy_pct ?? 0) },
+  ])).concat([{ name: "claimed (agreement)", values: allBuckets.map(b => {
+      const any = M.map(m => R[m].buckets[b]).find(Boolean); return any ? any.agreement_pct : 0; }),
+      color: "var(--ink-muted)" }]),
+  unit: "%", height: 270,
 });
-C.table(document.getElementById("t-cal"),
-  [{ key: "bin", label: "Agreement bin" }, { key: "agree", label: "Mean agreement", num: true },
-   { key: "acc", label: "Empirical accuracy", num: true }, { key: "n", label: "Problems", num: true },
-   { key: "gap", label: "Overconfidence", num: true }],
-  D.calibration.labels.map((b, i) => ({
-    bin: b,
-    agree: D.calibration.agreement[i] === null ? "-" : D.calibration.agreement[i] + "%",
-    acc: D.calibration.accuracy[i] === null ? "-" : D.calibration.accuracy[i] + "%",
-    n: D.calibration.count[i],
-    gap: D.calibration.agreement[i] === null ? "-" :
-      (D.calibration.agreement[i] - D.calibration.accuracy[i]).toFixed(1) + " pts",
-  })));
+
+C.bar(document.getElementById("c-ece"), {
+  labels: M.map(short), values: M.map(m => R[m].ece_pct),
+  unit: "% ECE", showValues: true, digits: 1, color: "var(--s6)",
+});
+C.groupedBar(document.getElementById("c-spread"), {
+  labels: M.map(short),
+  series: [{ name: "avg distinct answers per problem",
+             values: M.map(m => +(R[m].per_problem.reduce((s,p)=>s+p.distinct_answers,0)
+                                  / R[m].per_problem.length).toFixed(2)) }],
+  digits: 2,
+});
+
+C.table(document.getElementById("t-sum"),
+  [{key:"m",label:"Model"},{key:"s",label:"Single chain",num:true},
+   {key:"v",label:"Majority vote",num:true},{key:"g",label:"Gain",num:true},
+   {key:"u",label:"Correct when unanimous",num:true},{key:"e",label:"ECE",num:true},
+   {key:"err",label:"Errors",num:true}],
+  M.map(m => ({ m: short(m), s: R[m].single_chain_pct + "%", v: R[m].majority_vote_pct + "%",
+                g: (R[m].gain_pts >= 0 ? "+" : "") + R[m].gain_pts + " pts",
+                u: (R[m].unanimous_correct_pct ?? "-") + "%", e: R[m].ece_pct + "%",
+                err: R[m].errors })));
 </script>
 </body>
 </html>
