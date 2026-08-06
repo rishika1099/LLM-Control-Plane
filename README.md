@@ -1,5 +1,11 @@
 # InferRoute
 
+> **These results are REAL.** Measured 2026-08-05 23:02 via live API calls against
+> **gpt-4o-mini, grok-4.3** (16-request mixed workload x 4 routing policies, real token billing). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+> The original simulated runner is kept alongside for the zero-cost/no-key path.
+
+
 A latency-, cost-, and quality-aware router that decides which model serves each request,
 then proves its value by replaying a mixed workload under four policies:
 

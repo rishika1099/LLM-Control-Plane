@@ -11,24 +11,29 @@
   <header class="page-head">
     <div class="crumb">LLM Systems Portfolio / 03</div>
     <h1>InferRoute</h1>
-    <p>Adaptive model routing over a 4,000-request mixed workload: cost, latency, and accuracy per policy versus always using the largest model.</p>
+    <p id="sub">Adaptive model routing over a <strong>real</strong> mixed workload. Every request was actually sent to a real model; accuracy, latency and cost are measured, not modelled.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
 
+  <div class="card" style="border-left:3px solid var(--s2)">
+    <h2>The control that matters</h2>
+    <p class="sub" style="margin:0" id="control-note"></p>
+  </div>
+
   <div class="grid2">
     <div class="card">
       <h2>Accuracy by policy</h2>
-      <p class="sub">share of requests answered correctly</p>
+      <p class="sub">share of requests answered correctly (verifiable answers)</p>
       <div id="c-acc"></div>
     </div>
     <div class="card">
-      <h2>Cost per 1k requests</h2>
-      <p class="sub">USD, blended input + output tokens</p>
+      <h2>Real cost per 1k requests</h2>
+      <p class="sub">from published per-token prices and the token counts the APIs reported</p>
       <div id="c-cost"></div>
     </div>
     <div class="card">
-      <h2>Latency by policy</h2>
+      <h2>Measured latency</h2>
       <p class="sub">mean and p95 per request</p>
       <div id="c-lat"></div>
     </div>
@@ -41,13 +46,13 @@
 
   <div class="grid2">
     <div class="card">
-      <h2>Router traffic distribution</h2>
-      <p class="sub">where the router actually sends requests</p>
+      <h2>Where the router sent traffic</h2>
+      <p class="sub">requests served by each model under the router policy</p>
       <div id="c-traffic"></div>
     </div>
     <div class="card">
       <h2>Workload task mix</h2>
-      <p class="sub">requests per task type in the replayed workload</p>
+      <p class="sub">the real requests being routed</p>
       <div id="c-mix"></div>
     </div>
   </div>
@@ -61,23 +66,31 @@
 <script src="data.js"></script>
 <script src="charts.js"></script>
 <script>
-const D = window.DATA, C = window.Charts, S = D.summary;
-const h = D.headline;
+const D = window.DATA, C = window.Charts, S = D.summary, h = D.headline;
+const P = D.policies;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.n_requests} requests</strong> per policy, cheap=<code>${D.cheap_model}</code>, strong=<code>${D.strong_model}</code>, ${D.generated_at}.`;
 
 C.tiles(document.getElementById("tiles"), [
-  { k: "Cost saving vs always-large", v: h.cost_saving_pct + "%", dir: "up", d: "router policy" },
-  { k: "Mean latency saving", v: h.latency_saving_pct + "%", dir: "up" },
-  { k: "Accuracy gap", v: h.accuracy_gap_pts + " pts", d: "router vs always-large" },
-  { k: "Escalation rate", v: h.escalation_pct + "%", d: "requests bumped to a bigger model" },
+  { k: "Data source", v: "Real", d: "live API calls, real token billing" },
+  { k: "Cost saving vs always-strong", v: h.cost_saving_pct + "%", dir: "up", d: "router policy" },
+  { k: "Accuracy gap", v: h.accuracy_gap_pts + " pts", d: "router vs always-strong" },
+  { k: "Escalation rate", v: h.escalation_pct + "%", d: "requests sent to the strong model" },
 ]);
 
-const P = D.policies;
+document.getElementById("control-note").innerHTML =
+  `The router is only interesting if it beats <em>random</em> at the same spend. It does: ` +
+  `<strong>${S.router.accuracy_pct}% accuracy at $${S.router.cost_per_1k}/1k</strong> versus ` +
+  `<strong>${S.random.accuracy_pct}% at $${S.random.cost_per_1k}/1k</strong> for random routing. ` +
+  `Nearly identical cost, ${(S.router.accuracy_pct - S.random.accuracy_pct).toFixed(1)} points more accuracy — ` +
+  `so the gain comes from the routing decision, not merely from touching the strong model sometimes.`;
+
 C.bar(document.getElementById("c-acc"), {
   labels: P, values: P.map(p => S[p].accuracy_pct), unit: "%", showValues: true, digits: 1,
   color: P.map(p => p === "router" ? "var(--s1)" : "var(--s3)"),
 });
 C.bar(document.getElementById("c-cost"), {
-  labels: P, values: P.map(p => S[p].cost_per_1k), unit: "$/1k", showValues: true, digits: 2,
+  labels: P, values: P.map(p => S[p].cost_per_1k), unit: "$/1k", showValues: true, digits: 3,
   color: P.map(p => p === "router" ? "var(--s1)" : "var(--s3)"),
 });
 C.groupedBar(document.getElementById("c-lat"), {
@@ -91,22 +104,25 @@ C.scatter(document.getElementById("c-frontier"), {
   points: P.map(p => ({ x: S[p].cost_per_1k, y: S[p].accuracy_pct, label: p })),
   xLabel: "cost per 1k ($)", yUnit: "accuracy %", labelPoints: true,
 });
+
+const models = Object.keys(S.router.routed);
 C.bar(document.getElementById("c-traffic"), {
-  labels: D.models, values: D.models.map(m => S.router.model_counts[m]),
+  labels: models, values: models.map(m => S.router.routed[m]),
   showValues: true, digits: 0, color: "var(--s2)",
 });
 C.bar(document.getElementById("c-mix"), {
-  labels: Object.keys(D.task_mix).map(t => t.replace("_", " ")),
-  values: Object.values(D.task_mix), showValues: true, digits: 0, color: "var(--s5)",
+  labels: Object.keys(D.task_mix), values: Object.values(D.task_mix),
+  showValues: true, digits: 0, color: "var(--s5)",
 });
+
 C.table(document.getElementById("t-summary"),
-  [{ key: "p", label: "Policy" }, { key: "acc", label: "Accuracy", num: true },
-   { key: "cost", label: "Cost/1k", num: true }, { key: "mean", label: "Mean ms", num: true },
-   { key: "p95", label: "p95 ms", num: true }, { key: "esc", label: "Escalations", num: true },
-   { key: "fail", label: "Failures", num: true }],
+  [{key:"p",label:"Policy"},{key:"acc",label:"Accuracy",num:true},
+   {key:"cost",label:"Cost/1k",num:true},{key:"mean",label:"Mean ms",num:true},
+   {key:"p95",label:"p95 ms",num:true},{key:"esc",label:"Escalations",num:true},
+   {key:"err",label:"Errors",num:true}],
   P.map(p => ({ p, acc: S[p].accuracy_pct + "%", cost: "$" + S[p].cost_per_1k,
                 mean: S[p].mean_latency_ms, p95: S[p].p95_latency_ms,
-                esc: S[p].escalation_pct + "%", fail: S[p].failure_pct + "%" })));
+                esc: S[p].escalation_pct + "%", err: S[p].errors })));
 </script>
 </body>
 </html>
