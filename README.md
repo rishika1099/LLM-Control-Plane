@@ -1,5 +1,11 @@
 # Context-Window Stress Tester
 
+> **These results are REAL.** Measured 2026-08-05 20:52 via live API calls against
+> **gpt-4o-mini, claude-haiku-4-5, grok-4.3** (5 depths x 4 context lengths x 2 trials). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+> The original simulated runner is kept alongside for the zero-cost/no-key path.
+
+
 Benchmarks what actually degrades as context grows: retrieval by position
 (lost-in-the-middle), instruction retention, multi-hop dependency resolution,
 distractor sensitivity, and the latency and memory bill.
