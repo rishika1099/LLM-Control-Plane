@@ -1,5 +1,11 @@
 # LLM Output Reliability Harness
 
+> **These results are REAL.** Measured 2026-08-05 20:41 via live API calls against
+> **gpt-4o-mini, claude-haiku-4-5, grok-4.3** (10 extraction tasks x 3 prompting strategies). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+> The original simulated runner is kept alongside for the zero-cost/no-key path.
+
+
 Tests whether structured LLM outputs are actually production-safe, and measures which
 mitigation stack earns its keep.
 
