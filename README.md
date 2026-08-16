@@ -16,7 +16,8 @@ Controlled synthetic documents: a "needle" fact is planted at a chosen depth
 (0%, 25%, 50%, 75%, 100% into the prompt) inside filler text, optionally alongside
 near-miss distractors (same entity, wrong value). Variants:
 
-- single-needle retrieval at each depth x context length (1k to 128k tokens)
+- single-needle retrieval at each depth x context length (**1k to 16k tokens** in the
+  real run; the simulated runner sweeps to 128k)
 - multi-hop: the answer requires joining 2 to 4 facts planted in distant sections
 - instruction retention: a formatting instruction given at the start must still be
   obeyed after N tokens of context
@@ -38,12 +39,20 @@ dashboard stay unchanged.
 
 ## Run
 
+Real measurement (what the dashboard shows):
+
 ```bash
-python3 run_experiments.py
+set -a; source ../real-benchmark/keys.env; set +a
+python3 run_real.py
 open dashboard/index.html
 ```
 
-Pairs with `01-llm-inference-profiler` for a long-context inference specialization.
+Simulated path (no key, no cost). It writes to `results/simulated.json` and
+`dashboard/data_simulated.js`, so it cannot overwrite the real results:
+
+```bash
+python3 run_experiments.py
+```
 
 ## Evaluate against a real model
 
