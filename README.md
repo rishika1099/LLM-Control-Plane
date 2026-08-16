@@ -49,9 +49,19 @@ First-try validity, validity after repair, retry rate, semantic-fault escape rat
 
 ## Run
 
+Real measurement (what the dashboard shows):
+
+```bash
+set -a; source ../real-benchmark/keys.env; set +a
+python3 run_real.py
+open dashboard/index.html
+```
+
+Simulated path (no key, no cost). It writes to `results/simulated.json` and
+`dashboard/data_simulated.js`, so it cannot overwrite the real results:
+
 ```bash
 python3 run_experiments.py
-open dashboard/index.html
 ```
 
 ## Evaluate against a real model
