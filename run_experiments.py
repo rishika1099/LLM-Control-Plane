@@ -1,3 +1,7 @@
+"""NOTE: this is the SIMULATED runner. It writes to results/simulated.json
+and dashboard/data_simulated.js so it can never overwrite the real
+measurements produced by run_real.py (results/results.json, dashboard/data.js).
+"""
 """Replay one workload under all routing policies and compare."""
 
 import json
@@ -51,9 +55,9 @@ def main():
         "models": [m.name for m in CATALOG],
     }
 
-    with open(os.path.join(HERE, "results", "results.json"), "w") as f:
+    with open(os.path.join(HERE, "results", "simulated.json"), "w") as f:
         json.dump(data, f, indent=2)
-    with open(os.path.join(HERE, "dashboard", "data.js"), "w") as f:
+    with open(os.path.join(HERE, "dashboard", "data_simulated.js"), "w") as f:
         f.write("window.DATA = " + json.dumps(data) + ";\n")
 
     for k, v in summary.items():

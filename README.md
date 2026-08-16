@@ -9,8 +9,8 @@
 A latency-, cost-, and quality-aware router that decides which model serves each request,
 then proves its value by replaying a mixed workload under four policies:
 
-- `always-large`: every request to the strongest model (the naive baseline)
-- `always-small`: every request to the cheap local model
+- `always-strong`: every request to the strongest model (the naive baseline)
+- `always-cheap`: every request to the cheapest model
 - `random`: uniform choice (sanity check)
 - `router`: feature-based routing with confidence escalation
 
@@ -35,19 +35,28 @@ the request escalates.
 ## Metrics
 
 Accuracy, mean and p95 latency, cost per 1k requests, escalation rate, and failure
-rate, per policy. The interesting result: the router lands within about 3.5 accuracy
-points of always-large while cutting cost by 54% and mean latency by 58%, and the
-dashboard's cost-accuracy frontier makes the tradeoff explicit.
+rate, per policy. The interesting result from the **real** run: the router reaches
+93.8% accuracy at 46.6% lower cost than always-strong (6.2 points behind it), and it
+beats *random* routing 93.8% vs 75.0% at essentially identical spend - so the gain
+comes from the routing decision itself, not merely from sometimes touching the strong
+model. The dashboard's cost-accuracy frontier makes the tradeoff explicit.
 
 ## Run
 
+Real measurement (what the dashboard shows):
+
 ```bash
-python3 run_experiments.py
+set -a; source ../real-benchmark/keys.env; set +a
+python3 run_real.py
 open dashboard/index.html
 ```
 
-`router.py` is self-contained; swap the simulated catalog for real endpoints by
-implementing `Model.invoke()`.
+Simulated path (no key, no cost). It writes to `results/simulated.json` and
+`dashboard/data_simulated.js`, so it cannot overwrite the real results:
+
+```bash
+python3 run_experiments.py
+```
 
 ## Evaluate against a real model
 
