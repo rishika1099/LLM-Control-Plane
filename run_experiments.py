@@ -1,3 +1,7 @@
+"""NOTE: SIMULATED runner. Writes results/simulated.json and
+dashboard/data_simulated.js so it cannot overwrite the real local-GPU
+measurements produced by run_real.py.
+"""
 """TokenBudget: early-exit reasoning controller vs fixed budgets and self-consistency."""
 
 import json
@@ -136,9 +140,9 @@ def main():
     data = {"n_problems": N_PROBLEMS, "strategies": strategies,
             "by_difficulty": by_diff, "headline": headline}
 
-    with open(os.path.join(HERE, "results", "results.json"), "w") as f:
+    with open(os.path.join(HERE, "results", "simulated.json"), "w") as f:
         json.dump(data, f, indent=2)
-    with open(os.path.join(HERE, "dashboard", "data.js"), "w") as f:
+    with open(os.path.join(HERE, "dashboard", "data_simulated.js"), "w") as f:
         f.write("window.DATA = " + json.dumps(data) + ";\n")
 
     for k, v in strategies.items():

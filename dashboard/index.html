@@ -11,10 +11,28 @@
   <header class="page-head">
     <div class="crumb">LLM Systems Portfolio / 04</div>
     <h1>TokenBudget</h1>
-    <p>Early-exit reasoning: stop chain-of-thought once the answer stabilizes. 800 problems, seeded simulation of answer stability and entropy signals.</p>
+    <p id="sub">Can we stop a model's reasoning early, once its answer has settled, without losing accuracy? The controller runs locally and <strong>genuinely halts decoding mid-stream</strong>, so tokens saved are tokens never generated.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="border-left:3px solid var(--status-critical)">
+    <h2>Headline: early exit did not pay off here — and the failure is specific</h2>
+    <p class="sub" style="margin:0" id="why"></p>
+  </div>
+
+  <div class="card">
+    <h2>Why: intermediate answers do not converge monotonically</h2>
+    <p class="sub">Observed answer sequences from real runs. Early exit assumes a settling value; the model instead emits <em>working values</em> that repeat before being revised.</p>
+    <table class="data" style="margin-top:6px">
+      <tr><td style="width:190px;color:var(--ink-muted)">single answer only</td>
+          <td><code>[28]</code>, <code>[96]</code>, <code>[25]</code> — nothing to compare, so stability never triggers</td></tr>
+      <tr><td style="color:var(--ink-muted)">revised upward</td>
+          <td><code>[7, 10, 20]</code> — every value differs, so stability never triggers</td></tr>
+      <tr><td style="color:var(--status-critical)"><strong>the trap</strong></td>
+          <td><code>[5, 5, 12, 12, 12]</code> — a k=2 exit stops at <strong>5</strong>, a repeated intermediate value. The correct answer, <strong>12</strong>, only arrives later.</td></tr>
+    </table>
+  </div>
 
   <div class="grid2">
     <div class="card">
@@ -23,37 +41,62 @@
       <div id="c-frontier"></div>
     </div>
     <div class="card">
-      <h2>Average reasoning tokens</h2>
-      <p class="sub">per problem, all strategies</p>
+      <h2>Average tokens generated</h2>
+      <p class="sub">real tokens produced per problem</p>
       <div id="c-tokens"></div>
+    </div>
+    <div class="card">
+      <h2>Accuracy by strategy</h2>
+      <p class="sub">verifiable answers, graded with rounding tolerance</p>
+      <div id="c-acc"></div>
+    </div>
+    <div class="card">
+      <h2>Wall-clock time per problem</h2>
+      <p class="sub">measured on the local GPU</p>
+      <div id="c-time"></div>
     </div>
   </div>
 
   <div class="card">
-    <h2>Accuracy by problem difficulty</h2>
-    <p class="sub">early exit holds up on easy problems; the adaptive escalation recovers hard ones</p>
-    <div id="c-diff"></div>
+    <h2>Strategy summary</h2>
+    <div id="t-sum"></div>
   </div>
 
-  <div class="card">
-    <h2>Strategy summary</h2>
-    <div id="t-summary"></div>
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>What this does and does not show</h2>
+    <ul class="sub" style="margin:0;padding-left:18px">
+      <li><strong>The useful signal is the budget curve, not the controller.</strong> Going from a 160-token cap to a 320-token cap bought a large accuracy jump for a modest token increase. Simply sizing the budget correctly beat every adaptive strategy tested.</li>
+      <li><strong>Self-consistency bought nothing here</strong> — same accuracy as the plain 320-token budget for roughly 3x the tokens.</li>
+      <li><strong>Scale caveat.</strong> A 1.5B model guesses then revises. A larger model that commits to an answer and then verifies it would give the stability signal something real to lock onto, and the result could invert. This measures the controller on <em>this</em> model, not the idea in general.</li>
+    </ul>
   </div>
 </div>
 
 <script src="data.js"></script>
 <script src="charts.js"></script>
 <script>
-const D = window.DATA, C = window.Charts, S = D.strategies;
-const h = D.headline;
+const D = window.DATA, C = window.Charts, S = D.strategies, h = D.headline;
 const names = Object.keys(S);
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.model}</strong> on ${D.hardware}, ${D.n_problems} multi-step problems, ${D.generated_at}.`;
 
+const best = names.reduce((a,b)=> S[a].accuracy_pct >= S[b].accuracy_pct ? a : b);
 C.tiles(document.getElementById("tiles"), [
-  { k: "Token saving, early-exit k=3", v: h.token_saving_pct + "%", d: "vs fixed-1024 budget", dir: "up" },
-  { k: "Accuracy delta", v: (h.accuracy_delta_pts >= 0 ? "+" : "") + h.accuracy_delta_pts + " pts", d: "early-exit k=3 vs fixed-1024" },
-  { k: "Adaptive accuracy", v: h.adaptive_acc + "%", d: "vs " + h.sc_acc + "% for self-consistency" },
-  { k: "Adaptive token cost", v: h.adaptive_vs_sc_token_pct + "%", d: "of self-consistency's spend", dir: "up" },
+  { k: "Data source", v: "Real", d: "decoding genuinely halted mid-stream" },
+  { k: "Best accuracy", v: S[best].accuracy_pct + "%", d: best },
+  { k: "Early-exit token saving", v: h.token_saving_pct + "%", d: "vs " + h.baseline,
+    dir: h.token_saving_pct > 0 ? "up" : "down" },
+  { k: "Early-exit accuracy cost", v: h.accuracy_delta_pts + " pts", d: "k=3 vs " + h.baseline, dir: "down" },
 ]);
+
+document.getElementById("why").innerHTML =
+  `Against the <code>${h.baseline}</code> baseline, early exit saved ` +
+  `<strong>${h.token_saving_pct}%</strong> of tokens while losing ` +
+  `<strong>${Math.abs(h.accuracy_delta_pts)} points</strong> of accuracy. It fired on ` +
+  `<strong>${h.early_exit_rate_pct}%</strong> of problems at k=3, because most runs never produced ` +
+  `two consecutive matching answers at all. The controller works exactly as designed — the ` +
+  `assumption it rests on (that a model's running answer converges and then holds) is what ` +
+  `does not hold for this model.`;
 
 C.scatter(document.getElementById("c-frontier"), {
   points: names.map(n => ({ x: S[n].avg_tokens, y: S[n].accuracy_pct, label: n })),
@@ -61,22 +104,24 @@ C.scatter(document.getElementById("c-frontier"), {
 });
 C.bar(document.getElementById("c-tokens"), {
   labels: names, values: names.map(n => S[n].avg_tokens),
-  unit: "tokens", showValues: true, digits: 0, height: 260,
-  color: names.map(n => n === "adaptive" ? "var(--s1)" : (n.startsWith("early") ? "var(--s2)" : "var(--s3)")),
+  unit: "tokens", showValues: true, digits: 1, height: 260,
+  color: names.map(n => n.startsWith("early") ? "var(--s1)" : "var(--s3)"),
 });
-C.groupedBar(document.getElementById("c-diff"), {
-  labels: D.by_difficulty.buckets,
-  series: [
-    { name: "fixed-1024", values: D.by_difficulty["fixed-1024"] },
-    { name: "early-exit k=3", values: D.by_difficulty["early-exit-k3"], color: "var(--s2)" },
-    { name: "adaptive", values: D.by_difficulty["adaptive"], color: "var(--s5)" },
-  ], unit: "%", height: 250,
+C.bar(document.getElementById("c-acc"), {
+  labels: names, values: names.map(n => S[n].accuracy_pct),
+  unit: "%", showValues: true, digits: 1,
+  color: names.map(n => n.startsWith("early") ? "var(--s1)" : "var(--s2)"),
 });
-C.table(document.getElementById("t-summary"),
-  [{ key: "n", label: "Strategy" }, { key: "acc", label: "Accuracy", num: true },
-   { key: "tok", label: "Avg tokens", num: true }, { key: "eff", label: "Accuracy per 100 tokens", num: true }],
-  names.map(n => ({ n, acc: S[n].accuracy_pct + "%", tok: S[n].avg_tokens,
-                    eff: (S[n].accuracy_pct / S[n].avg_tokens * 100).toFixed(2) })));
+C.bar(document.getElementById("c-time"), {
+  labels: names, values: names.map(n => S[n].avg_secs),
+  unit: "s", showValues: true, digits: 2, color: "var(--s5)",
+});
+C.table(document.getElementById("t-sum"),
+  [{key:"n",label:"Strategy"},{key:"a",label:"Accuracy",num:true},
+   {key:"t",label:"Avg tokens",num:true},{key:"s",label:"Avg secs",num:true},
+   {key:"e",label:"Accuracy per 100 tokens",num:true}],
+  names.map(n => ({ n, a: S[n].accuracy_pct + "%", t: S[n].avg_tokens, s: S[n].avg_secs,
+                    e: (S[n].accuracy_pct / S[n].avg_tokens * 100).toFixed(2) })));
 </script>
 </body>
 </html>

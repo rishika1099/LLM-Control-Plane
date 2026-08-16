@@ -1,5 +1,16 @@
 # TokenBudget
 
+> **These results are REAL.** Measured 2026-08-16 16:14 on **Apple M4, 16 GB unified memory (MLX / Metal)**
+> running **Qwen2.5-1.5B-Instruct (4bit)** via MLX. The controller genuinely halts decoding
+> mid-stream, so tokens saved are tokens never generated.
+>
+> **Finding:** early exit did *not* pay off at this model scale - it saved
+> 0.0% of tokens while losing 16.6 points of accuracy, and fired on
+> 0.0% of problems at k=3. A 1.5B model emits working values that can
+> repeat before being revised, so answer-stability is not a safe exit signal.
+> Reproduce with: `pip install mlx-lm && python3 run_real.py`
+
+
 An adaptive reasoning-depth controller: can we stop generating chain-of-thought once
 the answer has stabilized, without losing accuracy?
 
