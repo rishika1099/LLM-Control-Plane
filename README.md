@@ -20,10 +20,11 @@ that still reproduces the failure, so a developer can see the actual trigger.
    which converges much faster on typical prompts.
 4. The report names the surviving segments: that is your failure trigger.
 
-The failure oracle is pluggable: here it is a simulated model with three seeded bug
-patterns (a conflicting-date instruction pair, an example that leaks the wrong output
-format, and an over-long-context failure). Swap `oracle()` with a real model call and
-a failure predicate (wrong answer, refusal, bad JSON) to minimize real prompts.
+The failure oracle is pluggable. In the **real** run (`run_real.py`) the oracle is a
+live model call: a candidate sub-prompt "fails" when the model's answer is not exactly
+the expected number, decided by majority vote over several real samples and cached by
+segment signature. The simulated runner (`run_experiments.py`) instead uses three
+seeded bug patterns so the search can be exercised with no key and no cost.
 
 ## Example output
 
@@ -38,9 +39,19 @@ case: conflicting-dates
 
 ## Run
 
+Real measurement (what the dashboard shows):
+
+```bash
+set -a; source ../real-benchmark/keys.env; set +a
+python3 run_real.py
+open dashboard/index.html
+```
+
+Simulated path (no key, no cost). It writes to `results/simulated.json` and
+`dashboard/data_simulated.js`, so it cannot overwrite the real results:
+
 ```bash
 python3 run_experiments.py
-open dashboard/index.html
 ```
 
 ## Evaluate against a real model
