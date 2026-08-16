@@ -88,17 +88,26 @@ if (!D || !D.models || !D.models.length) {
     labels: M.map(short), values: M.map(m => R[m].structured.valid_pct),
     unit: "%", showValues: true, digits: 1, color: "var(--s2)",
   });
+  // Only chart models whose latency was actually measured. Plotting a missing
+  // measurement as 0 would read as "instant", which is worse than omitting it.
+  const LM = M.filter(m => R[m].latency.tokens_per_s != null);
+  const missing = M.filter(m => R[m].latency.tokens_per_s == null);
   C.bar(document.getElementById("c-tps"), {
-    labels: M.map(short), values: M.map(m => R[m].latency.tokens_per_s || 0),
+    labels: LM.map(short), values: LM.map(m => R[m].latency.tokens_per_s),
     unit: "tok/s", showValues: true, digits: 1, color: "var(--s3)",
   });
   C.groupedBar(document.getElementById("c-latency"), {
-    labels: M.map(short),
+    labels: LM.map(short),
     series: [
-      { name: "TTFT (ms)", values: M.map(m => R[m].latency.ttft_ms || 0) },
-      { name: "total (ms)", values: M.map(m => R[m].latency.total_ms || 0), color: "var(--s5)" },
+      { name: "TTFT (ms)", values: LM.map(m => R[m].latency.ttft_ms) },
+      { name: "total (ms)", values: LM.map(m => R[m].latency.total_ms), color: "var(--s5)" },
     ], unit: "ms",
   });
+  if (missing.length) {
+    const note = `<p class="sub" style="margin-top:8px">Not charted: <strong>${missing.map(short).join(", ")}</strong> — accuracy was measured, but the free-tier quota ran out before the streaming latency probes, so no latency figure exists. Omitted rather than shown as zero.</p>`;
+    document.getElementById("c-tps").insertAdjacentHTML("afterend", note);
+    document.getElementById("c-latency").insertAdjacentHTML("afterend", note);
+  }
   C.table(document.getElementById("t-all"),
     [{ key: "m", label: "Model" }, { key: "acc", label: "Reasoning", num: true },
      { key: "js", label: "JSON valid", num: true }, { key: "ttft", label: "TTFT ms", num: true },

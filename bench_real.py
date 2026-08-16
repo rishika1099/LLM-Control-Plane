@@ -146,10 +146,20 @@ def main():
         except Exception as e:
             print(f"  provider failed: {e}")
 
+    # Merge with any prior run so re-running one provider keeps the others.
+    prior = {}
+    prev_path = os.path.join(HERE, "results", "results.json")
+    if os.path.exists(prev_path):
+        try:
+            prior = json.load(open(prev_path)).get("results", {})
+        except Exception:
+            prior = {}
+    merged = {**prior, **results}
+
     data = {
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
-        "models": list(results),
-        "results": results,
+        "models": list(merged),
+        "results": merged,
         "counts": {"reasoning": len(REASONING), "structured": len(STRUCTURED),
                    "latency_prompts": len(LATENCY)},
     }
