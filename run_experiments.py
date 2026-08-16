@@ -1,3 +1,7 @@
+"""NOTE: SIMULATED runner. Writes results/simulated.json and
+dashboard/data_simulated.js so it cannot overwrite the real local-GPU
+measurements produced by run_real.py.
+"""
 """Sweep precision, batch size, context length, and KV cache on/off.
 
 Writes results/results.json and dashboard/data.js.
@@ -80,9 +84,9 @@ def main():
         "headline": headline,
     }
 
-    with open(os.path.join(HERE, "results", "results.json"), "w") as f:
+    with open(os.path.join(HERE, "results", "simulated.json"), "w") as f:
         json.dump(data, f, indent=2)
-    with open(os.path.join(HERE, "dashboard", "data.js"), "w") as f:
+    with open(os.path.join(HERE, "dashboard", "data_simulated.js"), "w") as f:
         f.write("window.DATA = " + json.dumps(data) + ";\n")
 
     print(f"precision sweep: {prec}")

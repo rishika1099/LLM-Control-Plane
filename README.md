@@ -1,5 +1,11 @@
 # LLM Inference Profiler
 
+> **These results are REAL.** Measured 2026-08-16 15:45 on **Apple M4, 16 GB unified memory (MLX / Metal)**
+> running **Qwen2.5-1.5B-Instruct** via MLX — not a simulation and not an API. Reproduce with:
+> `pip install mlx-lm && python3 run_real.py`
+> The analytical/simulated model is kept alongside as `run_experiments.py`.
+
+
 Profiles an LLM serving stack across the axes that actually matter in production:
 
 - Time to first token (TTFT) and inter-token latency (ITL)
