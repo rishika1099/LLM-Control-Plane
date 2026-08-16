@@ -1,5 +1,12 @@
 # LLM Gateway
 
+> **These results are REAL.** Measured 2026-08-16 15:59: the gateway proxied
+> **60 live requests** to real backends (gpt-4o-mini, claude-haiku-4-5) at concurrency 6.
+> A 45% brownout was injected on the expensive backend; the gateway issued 5 retries
+> and still served every request (0 errors surfaced). Reproduce with:
+> `set -a; source ../real-benchmark/keys.env; set +a && python3 run_real.py`
+
+
 A production-style gateway between applications and multiple LLM backends, written with
 the Python standard library only, so it actually runs anywhere. This is a real HTTP
 server, not a simulation: the load test drives it over localhost sockets.

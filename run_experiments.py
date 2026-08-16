@@ -1,3 +1,7 @@
+"""NOTE: SIMULATED-backend load test. Writes results/simulated.json and
+dashboard/data_simulated.js so it cannot overwrite the real-backend
+measurements produced by run_real.py.
+"""
 """Boot the gateway on a local port and load-test it over real HTTP."""
 
 import json
@@ -93,9 +97,9 @@ def main():
         "metrics": snap, "status_hist": status_hist, "timeline": timeline,
     }
 
-    with open(os.path.join(HERE, "results", "results.json"), "w") as f:
+    with open(os.path.join(HERE, "results", "simulated.json"), "w") as f:
         json.dump(data, f, indent=2)
-    with open(os.path.join(HERE, "dashboard", "data.js"), "w") as f:
+    with open(os.path.join(HERE, "dashboard", "data_simulated.js"), "w") as f:
         f.write("window.DATA = " + json.dumps(data) + ";\n")
 
     print(f"{N_REQUESTS} requests at concurrency {CONCURRENCY}: {rps} req/s")

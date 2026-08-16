@@ -118,7 +118,37 @@ RNG = random.Random(77)
 BROWNOUT = {"active": False}  # load test flips this to stress retries/fallbacks
 
 
+# When REAL["on"] is set, the gateway proxies to live models instead of the
+# simulated backend. Everything else (auth, cache, rate limit, retries,
+# fallback, breaker, cost accounting) is the same code path either way.
+REAL = {"on": False, "map": {}, "prices": {}}
+
+
+def enable_real_backends(mapping, prices):
+    """mapping: gateway model name -> (provider, real model id)."""
+    REAL["on"] = True
+    REAL["map"] = mapping
+    REAL["prices"] = prices
+
+
+def _call_real(model, prompt):
+    import providers
+    provider, real_model = REAL["map"][model]
+    r = providers.chat(provider, real_model, prompt, max_tokens=120, temperature=0)
+    tin = r.get("tokens_in") or max(1, len(prompt) // 4)
+    tout = r.get("tokens_out") or max(1, len(r["text"]) // 4)
+    pin, pout = REAL["prices"].get(model, (0.0, 0.0))
+    return {"text": r["text"], "tokens_in": tin, "tokens_out": tout,
+            "cost": tin / 1e6 * pin + tout / 1e6 * pout}
+
+
 def call_backend(model, prompt):
+    if REAL["on"]:
+        # Brownout is still injectable so the resilience path can be exercised
+        # against real backends without waiting for a real outage.
+        if BROWNOUT["active"] and model == "large-smart" and RNG.random() < 0.45:
+            raise RuntimeError("backend_unavailable")
+        return _call_real(model, prompt)
     spec = BACKENDS[model]
     fail_p = spec["fail_p"] + (0.45 if BROWNOUT["active"] and model == "large-smart" else 0)
     time.sleep(spec["p50_ms"] * RNG.uniform(0.7, 1.6))

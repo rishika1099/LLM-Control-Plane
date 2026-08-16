@@ -11,10 +11,15 @@
   <header class="page-head">
     <div class="crumb">LLM Systems Portfolio / 10</div>
     <h1>LLM Gateway</h1>
-    <p>A real stdlib HTTP gateway load-tested over localhost: auth, semantic cache, routing, rate limiting, retries, fallbacks, circuit breaker, and cost accounting. A backend brownout is injected mid-run.</p>
+    <p id="sub">A real stdlib HTTP gateway load-tested over localhost with <strong>real model backends</strong>: auth, semantic cache, routing, rate limiting, retries, fallbacks, circuit breaker and cost accounting. A brownout is injected mid-run to exercise the resilience paths against live backends.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="border-left:3px solid var(--s2)">
+    <h2>What the brownout proved</h2>
+    <p class="sub" style="margin:0" id="resilience"></p>
+  </div>
 
   <div class="grid2">
     <div class="card">
@@ -51,7 +56,13 @@
 <script>
 const D = window.DATA, C = window.Charts, M = D.metrics;
 
+if (D.backends) {
+  document.getElementById("sub").innerHTML +=
+    ` Backends: ${Object.entries(D.backends).map(([k,v])=>`<code>${k}</code> → ${v.split(":")[1]}`).join(", ")}. ${D.generated_at}.`;
+}
+
 C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "live model backends behind the gateway" },
   { k: "Throughput", v: D.rps + " req/s", d: D.n_requests + " requests, concurrency " + D.concurrency },
   { k: "Cache hit rate", v: M.cache_hit_pct + "%", dir: "up" },
   { k: "p95 latency", v: M.p95_ms + " ms", d: "p50 " + M.p50_ms + " ms" },
@@ -59,6 +70,14 @@ C.tiles(document.getElementById("tiles"), [
   { k: "Errors", v: M.errors, d: M.retries + " retries, " + M.fallbacks + " fallbacks",
     dir: M.errors > 0 ? "down" : "up" },
 ]);
+
+document.getElementById("resilience").innerHTML =
+  `A 45% failure rate was injected on the expensive backend for the second half of the run. ` +
+  `The gateway issued <strong>${M.retries} retries</strong> and still returned ` +
+  `<strong>${(D.status_hist["200"]||0)} / ${D.n_requests}</strong> requests successfully with ` +
+  `<strong>${M.errors} errors</strong> surfaced to callers. The semantic cache absorbed ` +
+  `<strong>${M.cache_hit_pct}%</strong> of traffic, and total spend for the whole run was ` +
+  `<strong>$${M.cost_usd}</strong>. Failures were handled below the API boundary rather than passed on.`;
 
 C.groupedBar(document.getElementById("c-phase"), {
   labels: D.timeline.map(t => t.phase),
