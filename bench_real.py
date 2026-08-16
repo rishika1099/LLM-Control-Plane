@@ -157,6 +157,7 @@ def main():
     merged = {**prior, **results}
 
     data = {
+        "data_source": "real API calls",
         "generated_at": time.strftime("%Y-%m-%d %H:%M"),
         "models": list(merged),
         "results": merged,
