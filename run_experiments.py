@@ -1,3 +1,7 @@
+"""NOTE: this is the SIMULATED runner. It writes to results/simulated.json
+and dashboard/data_simulated.js so it can never overwrite the real
+measurements produced by run_real.py (results/results.json, dashboard/data.js).
+"""
 """Self-consistency lab: does agreement across reasoning chains predict correctness?"""
 
 import json
@@ -125,9 +129,9 @@ def main():
     data = {"n_problems": N_PROBLEMS, "ns": ns, "acc_vs_n": acc_vs_n,
             "calibration": cal, "unanimity": unani, "n5": n5, "headline": headline}
 
-    with open(os.path.join(HERE, "results", "results.json"), "w") as f:
+    with open(os.path.join(HERE, "results", "simulated.json"), "w") as f:
         json.dump(data, f, indent=2)
-    with open(os.path.join(HERE, "dashboard", "data.js"), "w") as f:
+    with open(os.path.join(HERE, "dashboard", "data_simulated.js"), "w") as f:
         f.write("window.DATA = " + json.dumps(data) + ";\n")
 
     print(f"accuracy at n=5: {n5}")

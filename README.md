@@ -12,7 +12,8 @@ is a calibrated confidence signal.
 
 ## Pipeline
 
-For each of 1,000 problems (difficulty drawn uniformly):
+For each of **12 multi-step problems with verifiable answers** (real run; the
+simulated runner uses 1,000 synthetic problems):
 
 1. Sample n reasoning chains (each lands on an answer with difficulty-dependent
    correctness; wrong answers are drawn from a skewed distractor distribution so
@@ -41,9 +42,19 @@ For each of 1,000 problems (difficulty drawn uniformly):
 
 ## Run
 
+Real measurement (what the dashboard shows):
+
+```bash
+set -a; source ../real-benchmark/keys.env; set +a
+python3 run_real.py
+open dashboard/index.html
+```
+
+Simulated path (no key, no cost). It writes to `results/simulated.json` and
+`dashboard/data_simulated.js`, so it cannot overwrite the real results:
+
 ```bash
 python3 run_experiments.py
-open dashboard/index.html
 ```
 
 ## Evaluate against a real model
