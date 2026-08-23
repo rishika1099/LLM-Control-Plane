@@ -1,0 +1,4 @@
+numpy>=1.24
+# The length distribution is derived once from real tokenized text:
+# mlx-lm>=0.18
+# datasets>=2.14
