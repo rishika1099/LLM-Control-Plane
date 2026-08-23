@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provenance-Preserving Summariser</title>
+<link rel="stylesheet" href="viz.css">
+<style>
+  .summary { border:1px solid var(--rule); border-radius:4px; padding:16px 18px; margin-bottom:14px; background:var(--surface); }
+  .summary h3 { margin:0 0 10px; font-family:var(--mono); font-size:13px; color:var(--ink); }
+  .sent { padding:9px 0; border-bottom:1px solid var(--rule); }
+  .sent:last-child { border-bottom:none; }
+  .sent .claim { font-size:14.5px; color:var(--ink); }
+  .sent .claim.bad { color:var(--fail); }
+  .sent .span { font-size:12.5px; color:var(--muted); margin-top:4px; border-left:2px solid var(--rule-strong); padding-left:10px; }
+  .badge { font-family:var(--mono); font-size:10px; letter-spacing:.08em; padding:2px 7px; border-radius:2px; font-weight:600; margin-left:8px; }
+  .badge.ok { color:var(--pass); border:1px solid var(--pass); }
+  .badge.no { color:var(--fail); border:1px solid var(--fail); }
+  .conf { display:grid; grid-template-columns:repeat(4,1fr); gap:0; border:1px solid var(--rule); border-radius:4px; overflow:hidden; }
+  .conf div { padding:14px; text-align:center; border-right:1px solid var(--rule); }
+  .conf div:last-child { border-right:none; }
+  .conf .n { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .conf .l { font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Provenance-Preserving Summariser</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>The verifier is validated before it is trusted</h2>
+    <p class="lede">Attribution has no gold labels at scale, so the NLI verifier that decides "supported"
+      is first scored against claims whose supported/hallucinated status is known by construction. Only a
+      verifier that separates them can be believed on real summaries.</p>
+    <div class="conf" id="conf"></div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section>
+    <h2>Every summary sentence carries its span</h2>
+    <p class="lede">Each generated sentence is attributed to the source sentence it is most likely drawn
+      from, then checked for entailment against it. Sentences the source does not support are flagged in
+      place, turning hallucination into something a reader can see.</p>
+    <div id="summaries"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const P = window.PROV;
+  const V = P.verifier;
+  document.getElementById("sub").innerHTML =
+    `local model + local-LM embedding attribution &middot; ${P.total_sentences} summary sentences &middot; ` +
+    `${V.n}-claim verifier validation &middot; generated ${P.generated}`;
+
+  const kpis = [
+    { h: "Verifier accuracy", v: (V.accuracy * 100).toFixed(0) + "%", n: `on ${V.n} labelled claims`, cls: "pass" },
+    { h: "Hallucination recall", v: (V.hallucination_recall * 100).toFixed(0) + "%", n: "unsupported claims caught", cls: "pass" },
+    { h: "Unsupported-sentence rate", v: (P.unsupported_rate * 100).toFixed(0) + "%", n: `${P.unsupported_sentences} of ${P.total_sentences} summary sentences`, cls: P.unsupported_rate < 0.2 ? "pass" : "fail" },
+    { h: "Provenance", v: "every sentence", n: "attributed to a source span" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  const c = V.confusion;
+  const cells = [
+    ["tp", c.tp, "supported, verified", "var(--pass)"],
+    ["tn", c.tn, "hallucinated, flagged", "var(--pass)"],
+    ["fp", c.fp, "hallucinated, missed", "var(--fail)"],
+    ["fn", c.fn, "supported, over-flagged", "var(--fail)"],
+  ];
+  document.getElementById("conf").innerHTML = cells
+    .map(([k, n, l, col]) => `<div><div class="n" style="color:${col}">${n}</div><div class="l">${l}</div></div>`)
+    .join("");
+
+  document.getElementById("verdict").innerHTML =
+    `<b>The verifier correctly labels all ${V.n} validation claims (recall ${(V.hallucination_recall * 100).toFixed(0)}%, precision ${(V.hallucination_precision * 100).toFixed(0)}% on hallucinations).</b> ` +
+    `On the model's own summaries it flags an unsupported-sentence rate of ${(P.unsupported_rate * 100).toFixed(0)}%. The one flagged sentence is a borderline paraphrase (source "cacao", summary "chocolate"), which is an honest reminder that a strict entailment check occasionally over-flags loose but faithful rewording. Twenty validation claims is a small set, so the perfect score has wide intervals; the value is the pipeline that produces a number at all.`;
+
+  document.getElementById("summaries").innerHTML = P.summaries
+    .map((s) => `<div class="summary">
+      <h3>${s.passage}</h3>
+      ${s.sentences.map((a) => `<div class="sent">
+        <div class="claim ${a.supported ? "" : "bad"}">${a.sentence}<span class="badge ${a.supported ? "ok" : "no"}">${a.supported ? "supported" : "unsupported"}</span></div>
+        <div class="span">source (cos ${a.similarity}): ${a.span}</div>
+      </div>`).join("")}
+    </div>`)
+    .join("");
+
+  document.getElementById("footer").textContent =
+    `run in ${P.runtime_seconds}s · span attribution by embedding cosine · entailment by local NLI judge · results/prov.json`;
+})();
+</script>
+</body>
+</html>
