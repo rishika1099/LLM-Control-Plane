@@ -1,0 +1,3 @@
+# The suite, taxonomy, and stats are pure standard library.
+# The default model under test runs locally on Apple silicon:
+mlx-lm>=0.18
