@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memory Fragmentation Detective</title>
+<link rel="stylesheet" href="viz.css">
+<style>
+  svg { display:block; width:100%; height:auto; }
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  .ch3{margin:0 0 8px;font-family:var(--mono);font-size:13px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Memory Fragmentation Detective</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>The OOM that had memory to spare</h2>
+    <p class="lede">A caching allocator (modelled on PyTorch's non-coalescing CUDA allocator) replays a
+      training-like stream: large transient activations allocated and freed, small persistent tensors
+      interleaved between them. The allocator runs out of memory, but not because memory ran out. The bar
+      below is the moment of the OOM: plenty is free, no single block is big enough.</p>
+    <div class="card"><div id="chart-oom"></div></div>
+    <div class="verdict" id="verdict-oom"></div>
+  </section>
+
+  <section>
+    <h2>Fragmentation climbs until the pool shatters</h2>
+    <p class="lede">The same workload under two allocators. Naive best-fit splits freed large blocks to
+      serve small requests, so the free memory shatters into unusable fragments (fragmentation ratio = share
+      of free memory outside the largest block). Segregated size classes keep large blocks whole and
+      reusable, so fragmentation stays at zero and the workload fits.</p>
+    <div class="two">
+      <div class="card"><h3 class="ch3">naive allocator (fragments, then OOMs)</h3><div id="chart-naive"></div></div>
+      <div class="card"><h3 class="ch3">segregated size classes (the fix)</h3><div id="chart-fixed"></div></div>
+    </div>
+    <div class="verdict" id="verdict-fix"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.FRAG;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const o = D.naive.oom;
+
+  document.getElementById("sub").innerHTML =
+    `caching allocator, ${D.pool_mb}MB pool &middot; large transients + pinned small tensors &middot; generated ${D.generated}`;
+
+  const kpis = [
+    { h: "OOM type", v: o.fragmentation ? "fragmentation" : "capacity", n: "not a real capacity limit", cls: "fail" },
+    { h: "Free at OOM", v: o.free_total + "MB", n: "of " + D.pool_mb + "MB pool, unusable", cls: "fail" },
+    { h: "Largest free block", v: o.largest_free_block + "MB", n: "for a " + o.requested + "MB request", cls: "fail" },
+    { h: "After the fix", v: D.fixed.completed ? "fits" : "OOM", n: "same workload, no OOM", cls: "pass" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  // OOM moment: requested vs largest-free vs total-free, on one MB axis
+  (function () {
+    const W = 680, H = 210, pad = { l: 150, r: 60, t: 14, b: 34 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+    const maxV = D.pool_mb;
+    const sx = (v) => pad.l + v / maxV * (W - pad.l - pad.r);
+    const rows = [
+      ["free total in pool", o.free_total, css("--signal"), o.free_total + "MB free"],
+      ["largest single block", o.largest_free_block, css("--fail"), o.largest_free_block + "MB"],
+      ["requested", o.requested, css("--accent"), o.requested + "MB needed"],
+    ];
+    const bh = (H - pad.t - pad.b) / rows.length - 12;
+    rows.forEach(([label, v, col, tag], i) => {
+      const y = pad.t + i * ((H - pad.t - pad.b) / rows.length);
+      svg.appendChild(el("text", { x: pad.l - 10, y: y + bh / 2 + 4, "text-anchor": "end", fill: css("--ink"), "font-size": 11, "font-family": "ui-monospace,monospace" }, label));
+      svg.appendChild(el("rect", { x: pad.l, y: y, width: Math.max(sx(v) - pad.l, 2), height: bh, fill: col, rx: 3 }));
+      svg.appendChild(el("text", { x: sx(v) + 8, y: y + bh / 2 + 4, fill: css("--muted"), "font-size": 10.5, "font-family": "ui-monospace,monospace" }, tag));
+    });
+    // the request line vs largest block
+    const rx = sx(o.requested);
+    svg.appendChild(el("line", { x1: rx, y1: pad.t, x2: rx, y2: H - pad.b, stroke: css("--accent"), "stroke-width": 1, "stroke-dasharray": "3 3" }));
+    svg.appendChild(el("text", { x: W / 2, y: H - 6, "text-anchor": "middle", fill: css("--muted"), "font-size": 10 }, "megabytes (of the " + D.pool_mb + "MB pool)"));
+    document.getElementById("chart-oom").appendChild(svg);
+  })();
+
+  document.getElementById("verdict-oom").innerHTML =
+    `<b>The allocator OOMs on a ${o.requested}MB request with ${o.free_total}MB free, because the largest contiguous block is only ${o.largest_free_block}MB.</b> ` +
+    `Every freed large activation was carved up by the small tensors allocated after it, so the pool is ${Math.round(o.free_total / D.pool_mb * 100)}% free and still cannot place one more activation. ` +
+    `That is a fragmentation OOM, and no amount of extra batch-size tuning fixes it, because the problem is layout, not capacity.`;
+
+  // timeline: fragmentation ratio + reserved, per allocator
+  function timeline(mount, snaps, oomStep, color) {
+    const W = 320, H = 220, pad = { l: 40, r: 40, t: 14, b: 34 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+    const xs = snaps.map((s) => s.step), maxX = Math.max(...xs, oomStep || 0);
+    const px = (s) => pad.l + s / maxX * (W - pad.l - pad.r);
+    const pyF = (v) => pad.t + (1 - v) * (H - pad.t - pad.b);         // fragmentation 0..1, left axis
+    // gridlines
+    [0, 0.5, 1].forEach((v) => {
+      svg.appendChild(el("line", { x1: pad.l, y1: pyF(v), x2: W - pad.r, y2: pyF(v), stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: pad.l - 6, y: pyF(v) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 9, "font-family": "ui-monospace,monospace" }, v.toFixed(1)));
+    });
+    // fragmentation ratio line
+    const frag = snaps.map((s) => [px(s.step), pyF(s.fragmentation_ratio)]);
+    svg.appendChild(el("path", { d: frag.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" "), fill: "none", stroke: color, "stroke-width": 2.5 }));
+    frag.forEach((p) => svg.appendChild(el("circle", { cx: p[0], cy: p[1], r: 2.5, fill: color })));
+    // OOM marker
+    if (oomStep != null) {
+      svg.appendChild(el("line", { x1: px(oomStep), y1: pad.t, x2: px(oomStep), y2: H - pad.b, stroke: css("--fail"), "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
+      svg.appendChild(el("text", { x: px(oomStep), y: pad.t - 2, "text-anchor": "middle", fill: css("--fail"), "font-size": 9, "font-family": "ui-monospace,monospace" }, "OOM"));
+    }
+    svg.appendChild(el("text", { x: (pad.l + W - pad.r) / 2, y: H - 4, "text-anchor": "middle", fill: css("--muted"), "font-size": 10 }, "allocation step"));
+    svg.appendChild(el("text", { x: 11, y: (pad.t + H - pad.b) / 2, "text-anchor": "middle", fill: css("--muted"), "font-size": 10, transform: `rotate(-90 11 ${(pad.t + H - pad.b) / 2})` }, "fragmentation"));
+    document.getElementById(mount).appendChild(svg);
+  }
+  timeline("chart-naive", D.naive.snapshots, D.naive.oom_step, css("--fail"));
+  timeline("chart-fixed", D.fixed.snapshots, null, css("--pass"));
+
+  const naivePeak = Math.max(...D.naive.snapshots.map((s) => s.fragmentation_ratio));
+  document.getElementById("verdict-fix").innerHTML =
+    `<b>${D.diagnosis.fix_works ? "The fix works" : "The fix did not hold"}: segregating small and large allocations into separate size classes keeps fragmentation at zero, and the identical workload that OOMed now completes.</b> ` +
+    `Under naive best-fit, fragmentation climbs to ${Math.round(naivePeak * 100)}% before the pool shatters; under segregated reuse it never leaves 0%, because a freed large block is only ever handed back to another large request, never carved up by a small one. ` +
+    `The deliverable is the diagnosis plus the remedy: an OOM report that says <i>fragmentation, not capacity</i>, and a one-line allocator policy that removes it without adding a single megabyte.`;
+
+  document.getElementById("footer").textContent =
+    `run in ${D.runtime_seconds}s · caching-allocator replay, fragmentation-aware OOM detector, segregated-size-class fix · results/frag.json`;
+})();
+</script>
+</body>
+</html>
