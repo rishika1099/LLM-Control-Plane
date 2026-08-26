@@ -1,111 +1,138 @@
 #!/usr/bin/env python3
-"""Reproduce a fragmentation-driven OOM, detect it, and show a fix removes it.
+"""Measure what allocation-size diversity actually costs a real GPU caching allocator.
 
     python3 run_frag.py
 
-Replays an allocation workload with a mix of tensor sizes and lifetimes that fragments the
-pool, and shows the allocator OOMs even though plenty of memory is free. Then applies a
-concrete fix, size bucketing so tensors of similar size reuse the same blocks, and shows the
-same workload now fits. This is the fragmentation-vs-capacity distinction and its remedy.
+Everything here is measured on real hardware against the real PyTorch MPS caching allocator.
+Nothing is simulated. Three experiments, each trial in its own process so no arm inherits
+another's heap:
+
+  1. Cliff       vary the spread of transient allocation sizes, holding the live payload
+                 fixed, and read how much memory the allocator holds from the driver.
+  2. Fix         bucket the same size stream and re-measure, paying a round-up cost.
+  3. Ceiling     under a tight cap, grow the working set until a real OOM, and compare how
+                 much useful data each arm could hold before it failed.
+
+Experiment 3 is the honesty check on experiments 1 and 2: reserving more memory only matters
+if it costs you something you cannot get back.
 """
 from __future__ import annotations
 
 import json
 import os
+import statistics
+import subprocess
+import sys
 import time
 
-import numpy as np
+from frag.config import (CAP_FRACTION, DASHBOARD, MEAN_BIG_MB, RESULTS, SMALL_MB, STEPS,
+                         WORKING_SET, seed)
 
-from frag.allocator import CachingAllocator
-from frag.config import DASHBOARD, POOL_MB, RESULTS, seed
-
-MB = 1
-
-
-def workload(bucketed: bool):
-    """A stream of (op, size_mb, tensor_id) that alternates large and small allocations.
-
-    Large activations are allocated and freed, leaving holes; small persistent tensors are
-    interleaved so the freed large holes get split into unusable fragments. The bucketed
-    variant rounds sizes up to a small set of buckets, so freed blocks are reusable.
-    """
-    rng = np.random.default_rng(seed("wl"))
-    buckets = [12, 96]
-
-    def q(s):
-        if not bucketed:
-            return s
-        return next((b for b in buckets if b >= s), buckets[-1])
-
-    ops = []
-    tid = 0
-    live_small = []
-    for step in range(120):
-        # a large transient activation
-        big = q(int(rng.integers(48, 96)))
-        ops.append(("malloc", big, tid)); big_id = tid; tid += 1
-        # a small persistent tensor that pins a hole
-        small = q(int(rng.integers(4, 12)))
-        ops.append(("malloc", small, tid)); live_small.append(tid); tid += 1
-        # free the big one, leaving a hole around the pinned small tensor
-        ops.append(("free", big, big_id))
-        # retire the oldest small tensor once a fixed working set is exceeded (FIFO),
-        # so the live footprint is bounded and identical for both variants (only the
-        # sizes differ). Any OOM is then about layout, not how much is live.
-        if len(live_small) > 18:
-            old = live_small.pop(0)
-            ops.append(("free", 0, old))
-    return ops
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SPREADS = [0, 4, 8, 12, 13, 14, 16, 20, 24, 32]
+SEEDS = [0, 1, 2]
+BUCKET = 32.0
+TIGHT_CAP = 0.125
 
 
-def run(bucketed):
-    # The fix is two-part: bucket sizes AND stop splitting blocks, so a freed bucket block is
-    # reused whole by a same-bucket request (segregated reuse) instead of being carved into
-    # unusable fragments. split_min huge => never split.
-    alloc = CachingAllocator(POOL_MB, split_min=(10 ** 9 if bucketed else 1), exact_fit=bucketed)
-    sizes = {}
-    snapshots = []
-    for t, (op, size, tid) in enumerate(workload(bucketed)):
-        if op == "malloc":
-            sizes[tid] = size
-            ok = alloc.malloc(size, tid, t)
-            if not ok:
-                return {"oom": alloc.oom, "oom_step": t, "snapshots": snapshots, "completed": False}
-        else:
-            alloc.free(tid, t)
-        if t % 20 == 0:
-            snapshots.append({"step": t, **alloc.snapshot()})
-    snapshots.append({"step": len(alloc.events), **alloc.snapshot()})
-    return {"oom": None, "snapshots": snapshots, "completed": True, "peak_reserved": alloc.reserved}
+def trial(spread, bucket, sd, mode="reserved", cap=CAP_FRACTION):
+    """Run one measurement in a fresh process and parse its JSON line."""
+    cmd = [sys.executable, "-m", "frag.trial", "--spread", str(spread),
+           "--bucket", "none" if bucket is None else str(bucket),
+           "--seed", str(sd), "--mode", mode, "--cap", str(cap)]
+    out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800)
+    if out.returncode != 0:
+        raise RuntimeError(f"trial failed: {out.stderr[-400:]}")
+    return json.loads(out.stdout.strip().splitlines()[-1])
 
 
 def main() -> None:
     began = time.time()
-    naive = run(bucketed=False)
-    fixed = run(bucketed=True)
+    print("measuring the real PyTorch MPS caching allocator (each trial in a fresh process)\n",
+          flush=True)
 
-    if naive["oom"]:
-        o = naive["oom"]
-        kind = "FRAGMENTATION" if o["fragmentation"] else "capacity"
-        print(f"naive workload OOMed at step {naive['oom_step']}: requested {o['requested']}MB, "
-              f"{o['free_total']}MB free total but largest block {o['largest_free_block']}MB -> {kind} OOM", flush=True)
-    else:
-        print("naive workload completed (no OOM)", flush=True)
-    print(f"bucketed workload: {'completed' if fixed['completed'] else 'OOMed'}", flush=True)
+    # 1. The cliff: reserved memory as a function of transient-size spread.
+    cliff = []
+    for sp in SPREADS:
+        runs = [trial(sp, None, sd) for sd in SEEDS]
+        res = [r["reserved_mb"] for r in runs]
+        cliff.append({"spread": sp, "reserved_mb": statistics.mean(res),
+                      "reserved_spread_mb": max(res) - min(res),
+                      "distinct_sizes": runs[0]["distinct_sizes"], "n_seeds": len(SEEDS)})
+        print(f"  spread {sp:>3} MB -> reserved {statistics.mean(res):8.1f} MB "
+              f"(identical across {len(SEEDS)} seeds: {max(res) - min(res) == 0})", flush=True)
+
+    base = cliff[0]["reserved_mb"]
+    # first spread where the allocator holds measurably more than the uniform-size baseline
+    high = [c for c in cliff if c["reserved_mb"] > base * 1.05]
+    threshold = high[0]["spread"] if high else None
+    print(f"\n  cliff at spread ~{threshold} MB: reserved goes {base:.0f} -> "
+          f"{high[0]['reserved_mb']:.0f} MB for the same {WORKING_SET * SMALL_MB:.0f} MB live payload",
+          flush=True)
+
+    # 2. The fix: bucket the same stream, and price the round-up it costs.
+    print("\n  bucketing the same size stream:", flush=True)
+    fix = []
+    for sp in [16, 24, 32]:
+        varied = [trial(sp, None, sd) for sd in SEEDS]
+        bucketed = [trial(sp, BUCKET, sd) for sd in SEEDS]
+        row = {"spread": sp,
+               "varied_reserved_mb": statistics.mean([r["reserved_mb"] for r in varied]),
+               "bucketed_reserved_mb": statistics.mean([r["reserved_mb"] for r in bucketed]),
+               "roundup_pct": round(statistics.mean([r["roundup_pct"] for r in bucketed]), 2),
+               "distinct_varied": varied[0]["distinct_sizes"],
+               "distinct_bucketed": bucketed[0]["distinct_sizes"]}
+        row["saved_mb"] = row["varied_reserved_mb"] - row["bucketed_reserved_mb"]
+        fix.append(row)
+        print(f"    spread {sp:>3}: varied {row['varied_reserved_mb']:7.1f} MB -> bucketed "
+              f"{row['bucketed_reserved_mb']:7.1f} MB  (saves {row['saved_mb']:6.1f} MB, "
+              f"costs +{row['roundup_pct']:.1f}% round-up)", flush=True)
+
+    # 3. The honesty check: does the extra reserved memory cost real capacity?
+    print("\n  under a tight cap, growing the working set to a real OOM:", flush=True)
+    ceiling = {}
+    for label, bucket in (("varied", None), ("bucketed", BUCKET)):
+        runs = [trial(32, bucket, sd, mode="ceiling", cap=TIGHT_CAP) for sd in SEEDS]
+        ceiling[label] = {
+            "useful_mb": statistics.mean([r["useful_mb"] for r in runs]),
+            "tensors_fit": statistics.mean([r["tensors_fit"] for r in runs]),
+            "reserved_at_oom_mb": statistics.mean([r["reserved_at_oom_mb"] for r in runs]),
+            "cap_mb": runs[0]["cap_mb"],
+            "all_oomed": all(r["oomed"] for r in runs),
+            "example_error": runs[0]["error"],
+        }
+        print(f"    {label:<9} held {ceiling[label]['useful_mb']:7.1f} MB of useful data "
+              f"before a real OOM (cap {ceiling[label]['cap_mb']:.0f} MB)", flush=True)
+
+    gap = ceiling["bucketed"]["useful_mb"] - ceiling["varied"]["useful_mb"]
+    gap_pct = 100 * gap / ceiling["varied"]["useful_mb"]
+    print(f"\n  capacity difference: {gap:+.1f} MB ({gap_pct:+.1f}%), so the reserved-memory "
+          f"penalty does {'NOT ' if abs(gap_pct) < 5 else ''}translate into lost capacity",
+          flush=True)
 
     payload = {
         "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "runtime_seconds": round(time.time() - began, 2),
-        "pool_mb": POOL_MB,
-        "naive": naive,
-        "fixed": fixed,
-        "diagnosis": {
-            "oom_is_fragmentation": bool(naive["oom"] and naive["oom"]["fragmentation"]),
-            "free_at_oom": naive["oom"]["free_total"] if naive["oom"] else None,
-            "largest_block_at_oom": naive["oom"]["largest_free_block"] if naive["oom"] else None,
-            "requested_at_oom": naive["oom"]["requested"] if naive["oom"] else None,
-            "fix": "segregated size classes: bucket sizes and reuse a freed block only for a same-size request, so small allocations never carve large blocks into fragments",
-            "fix_works": bool(fixed["completed"]),
+        "runtime_seconds": round(time.time() - began, 1),
+        "hardware": "Apple M4, PyTorch MPS backend",
+        "torch_version": __import__("torch").__version__,
+        "measured_not_simulated": True,
+        "workload": {"mean_big_mb": MEAN_BIG_MB, "small_mb": SMALL_MB,
+                     "working_set": WORKING_SET, "steps": STEPS,
+                     "live_payload_mb": WORKING_SET * SMALL_MB,
+                     "cap_fraction": CAP_FRACTION, "tight_cap_fraction": TIGHT_CAP},
+        "cliff": cliff,
+        "threshold_spread_mb": threshold,
+        "baseline_reserved_mb": base,
+        "peak_reserved_mb": max(c["reserved_mb"] for c in cliff),
+        "fix": fix,
+        "bucket_mb": BUCKET,
+        "ceiling": ceiling,
+        "capacity_gap_mb": round(gap, 2),
+        "capacity_gap_pct": round(gap_pct, 2),
+        "verdict": {
+            "size_spread_doubles_reserved": bool(threshold is not None),
+            "bucketing_recovers_it": bool(fix and all(f["saved_mb"] > 0 for f in fix)),
+            "costs_real_capacity": bool(abs(gap_pct) >= 5),
         },
     }
     os.makedirs(RESULTS, exist_ok=True)
@@ -115,7 +142,7 @@ def main() -> None:
         handle.write("window.FRAG = ")
         json.dump(payload, handle, indent=2)
         handle.write(";\n")
-    print(f"\ndone in {time.time() - began:.2f}s -> results/frag.json", flush=True)
+    print(f"\ndone in {time.time() - began:.1f}s -> results/frag.json", flush=True)
 
 
 if __name__ == "__main__":

@@ -1,298 +1,146 @@
 {
-  "generated": "2026-08-24T00:30:28Z",
-  "runtime_seconds": 0.01,
-  "pool_mb": 512,
-  "naive": {
-    "oom": {
-      "requested": 78,
-      "free_total": 389,
-      "largest_free_block": 76,
-      "fragmentation": true,
-      "reserved": 444,
-      "n_blocks": 31,
-      "free_blocks": [
-        76,
-        63,
-        54,
-        51,
-        45,
-        14,
-        3,
-        3,
-        3,
-        2
-      ]
+  "generated": "2026-08-26T01:46:20Z",
+  "runtime_seconds": 29.7,
+  "hardware": "Apple M4, PyTorch MPS backend",
+  "torch_version": "2.13.0",
+  "measured_not_simulated": true,
+  "workload": {
+    "mean_big_mb": 64.0,
+    "small_mb": 8.0,
+    "working_set": 16,
+    "steps": 300,
+    "live_payload_mb": 128.0,
+    "cap_fraction": 0.35,
+    "tight_cap_fraction": 0.125
+  },
+  "cliff": [
+    {
+      "spread": 0,
+      "reserved_mb": 1024.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 1,
+      "n_seeds": 3
     },
-    "oom_step": 48,
-    "snapshots": [
-      {
-        "step": 0,
-        "reserved": 95,
-        "in_use": 95,
-        "free_cached": 0,
-        "n_blocks": 1,
-        "largest_free": 417,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 20,
-        "reserved": 282,
-        "in_use": 60,
-        "free_cached": 222,
-        "n_blocks": 14,
-        "largest_free": 230,
-        "fragmentation_ratio": 0.604
-      },
-      {
-        "step": 40,
-        "reserved": 444,
-        "in_use": 191,
-        "free_cached": 253,
-        "n_blocks": 27,
-        "largest_free": 68,
-        "fragmentation_ratio": 0.739
-      }
-    ],
-    "completed": false
+    {
+      "spread": 4,
+      "reserved_mb": 1024.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 135,
+      "n_seeds": 3
+    },
+    {
+      "spread": 8,
+      "reserved_mb": 1024.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 188,
+      "n_seeds": 3
+    },
+    {
+      "spread": 12,
+      "reserved_mb": 1024.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 212,
+      "n_seeds": 3
+    },
+    {
+      "spread": 13,
+      "reserved_mb": 1024.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 217,
+      "n_seeds": 3
+    },
+    {
+      "spread": 14,
+      "reserved_mb": 1365.7833333333333,
+      "reserved_spread_mb": 1023.9999999999998,
+      "distinct_sizes": 223,
+      "n_seeds": 3
+    },
+    {
+      "spread": 16,
+      "reserved_mb": 1365.7833333333333,
+      "reserved_spread_mb": 1023.9999999999998,
+      "distinct_sizes": 233,
+      "n_seeds": 3
+    },
+    {
+      "spread": 20,
+      "reserved_mb": 1707.1166666666666,
+      "reserved_spread_mb": 1023.9999999999998,
+      "distinct_sizes": 234,
+      "n_seeds": 3
+    },
+    {
+      "spread": 24,
+      "reserved_mb": 2048.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 240,
+      "n_seeds": 3
+    },
+    {
+      "spread": 32,
+      "reserved_mb": 2048.45,
+      "reserved_spread_mb": 0.0,
+      "distinct_sizes": 249,
+      "n_seeds": 3
+    }
+  ],
+  "threshold_spread_mb": 14,
+  "baseline_reserved_mb": 1024.45,
+  "peak_reserved_mb": 2048.45,
+  "fix": [
+    {
+      "spread": 16,
+      "varied_reserved_mb": 1365.7833333333333,
+      "bucketed_reserved_mb": 1024.45,
+      "roundup_pct": 25.63,
+      "distinct_varied": 233,
+      "distinct_bucketed": 4,
+      "saved_mb": 341.33333333333326
+    },
+    {
+      "spread": 24,
+      "varied_reserved_mb": 2048.45,
+      "bucketed_reserved_mb": 1024.45,
+      "roundup_pct": 25.81,
+      "distinct_varied": 240,
+      "distinct_bucketed": 5,
+      "saved_mb": 1023.9999999999998
+    },
+    {
+      "spread": 32,
+      "varied_reserved_mb": 2048.45,
+      "bucketed_reserved_mb": 1024.45,
+      "roundup_pct": 24.56,
+      "distinct_varied": 249,
+      "distinct_bucketed": 5,
+      "saved_mb": 1023.9999999999998
+    }
+  ],
+  "bucket_mb": 32.0,
+  "ceiling": {
+    "varied": {
+      "useful_mb": 1128.0,
+      "tensors_fit": 141,
+      "reserved_at_oom_mb": 1419.1166666666668,
+      "cap_mb": 1515.5,
+      "all_oomed": true,
+      "example_error": "MPS backend out of memory (MPS allocated: 1.41 GiB, other allocations: 464.00 KiB, max allowed: 1.48 GiB). Tried to allocate 75.48 MiB on shared pool. Use PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.0 to disab"
+    },
+    "bucketed": {
+      "useful_mb": 1152.0,
+      "tensors_fit": 144,
+      "reserved_at_oom_mb": 1419.1166666666668,
+      "cap_mb": 1515.5,
+      "all_oomed": true,
+      "example_error": "MPS backend out of memory (MPS allocated: 1.38 GiB, other allocations: 464.00 KiB, max allowed: 1.48 GiB). Tried to allocate 128.00 MiB on shared pool. Use PYTORCH_MPS_HIGH_WATERMARK_RATIO=0.0 to disa"
+    }
   },
-  "fixed": {
-    "oom": null,
-    "snapshots": [
-      {
-        "step": 0,
-        "reserved": 96,
-        "in_use": 96,
-        "free_cached": 0,
-        "n_blocks": 1,
-        "largest_free": 416,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 20,
-        "reserved": 180,
-        "in_use": 84,
-        "free_cached": 96,
-        "n_blocks": 8,
-        "largest_free": 332,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 40,
-        "reserved": 264,
-        "in_use": 264,
-        "free_cached": 0,
-        "n_blocks": 15,
-        "largest_free": 248,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 60,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 80,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 100,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 120,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 140,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 160,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 180,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 200,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 220,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 240,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 260,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 280,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 300,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 320,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 340,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 360,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 380,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 400,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 420,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 440,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 460,
-        "reserved": 324,
-        "in_use": 228,
-        "free_cached": 96,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.0
-      },
-      {
-        "step": 462,
-        "reserved": 324,
-        "in_use": 216,
-        "free_cached": 108,
-        "n_blocks": 20,
-        "largest_free": 188,
-        "fragmentation_ratio": 0.111
-      }
-    ],
-    "completed": true,
-    "peak_reserved": 324
-  },
-  "diagnosis": {
-    "oom_is_fragmentation": true,
-    "free_at_oom": 389,
-    "largest_block_at_oom": 76,
-    "requested_at_oom": 78,
-    "fix": "segregated size classes: bucket sizes and reuse a freed block only for a same-size request, so small allocations never carve large blocks into fragments",
-    "fix_works": true
+  "capacity_gap_mb": 24.0,
+  "capacity_gap_pct": 2.13,
+  "verdict": {
+    "size_spread_doubles_reserved": true,
+    "bucketing_recovers_it": true,
+    "costs_real_capacity": false
   }
 }
