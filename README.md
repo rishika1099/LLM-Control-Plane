@@ -22,11 +22,11 @@ Measured on an Apple M4, float32, MPS backend:
 
 | | |
 |---|---|
-| peak compute | 2727 GFLOP/s |
-| peak bandwidth | 95.4 GB/s |
-| ridge point | 28.6 FLOP/byte |
+| peak compute | 2576 to 2933 GFLOP/s |
+| peak bandwidth | 95 to 102 GB/s |
+| ridge point | 28.6 to 28.8 FLOP/byte |
 
-Below 28.6 FLOP per byte, no kernel on this machine can be compute-bound, however it is written.
+Below about 29 FLOP per byte, no kernel on this machine can be compute-bound, however it is written.
 
 ## The three kernels
 
@@ -40,7 +40,7 @@ All three agree numerically to 6e-7.
 ## What it found
 
 **Materializing scores pins you below the ridge, permanently.** Naive attention's intensity
-asymptotes at **15.9 FLOP/byte** against a ridge of 28.6. Writing the score matrix down makes
+asymptotes at **15.9 FLOP/byte** against a ridge of about 29. Writing the score matrix down makes
 traffic grow as N squared alongside the flops, so their ratio converges to a constant. No amount
 of tuning moves it. The streaming kernels never write it, so traffic stays linear while flops
 stay quadratic, and intensity climbs from 64 to 2048 across the sequence lengths tested. That
@@ -50,24 +50,42 @@ climb is the entire reason the technique exists.
 
 | kernel | time | throughput | intensity | % of its ceiling | scratch |
 |---|---|---|---|---|---|
-| framework SDPA | 133.5 ms | 2059 GFLOP/s | 2048 | 75% | none |
-| naive | 378.8 ms | 726 GFLOP/s | 16 | 48% | 4.29 GB |
-| chunked (flash-style) | 644.3 ms | 427 GFLOP/s | 2048 | 16% | none |
+| framework SDPA | 150 ms | ~1800 GFLOP/s | 2048 | 59-76% | none |
+| naive | 390 ms | ~700 GFLOP/s | 16 | 45-48% | 4.29 GB |
+| chunked (flash-style) | 660 ms | ~410 GFLOP/s | 2048 | 14-16% | none |
+
+Throughput figures are ranges across four idle runs, not single measurements: see
+Repeatability below.
 
 The hand-written streaming kernel is compute-bound and **slower than the memory-bound kernel it
-was meant to beat**. It reaches 16% of its own high ceiling while naive reaches 48% of a much
-lower one. The gap is dispatch overhead: a Python loop over blocks pays a separate kernel launch
-per tile and fuses nothing. The framework kernel has identical arithmetic intensity and reaches
-75% of the ceiling, 4.8x faster than the loop. That difference is entirely implementation, not
-algorithm.
+was meant to beat**, in every run. It reaches about 15% of its own high ceiling while naive
+reaches about 47% of a much lower one. The gap is dispatch overhead: a Python loop over blocks
+pays a separate kernel launch per tile and fuses nothing. The framework kernel has identical
+arithmetic intensity and is 4.4 to 4.8x faster than the loop. That difference is entirely
+implementation, not algorithm.
 
-**Naive degrades as it scales even though its intensity is flat**, from 73% of its ceiling at
-N=256 to 48% at N=8192, because a constant intensity still means a quadratically growing working
-set.
+**Naive degrades as it scales even though its intensity is flat**, from roughly 70% of its
+ceiling at N=256 to under 50% at N=8192, because a constant intensity still means a quadratically
+growing working set.
 
 **The memory argument is the one that survives regardless.** At N=8192 the naive kernel needs
 4.29 GB of scratch purely to hold scores it immediately discards. Doubling the sequence again
 would ask for 17.2 GB. On a 16 GB unified-memory machine that binds long before throughput does.
+
+## Repeatability
+
+Four runs on an idle machine gave peak throughput between 2576 and 2933 GFLOP/s and bandwidth
+between 95 and 102 GB/s, so every percentage-of-ceiling figure moves with whatever the peak
+measurement happens to catch that run. SDPA landed between 59% and 76% of its ceiling across
+those four.
+
+A fifth run taken while two other jobs were competing for the machine measured bandwidth at
+48.6 GB/s, half the idle figure, which moved the ridge point from 28.8 to 45.3 and every derived
+fraction with it. Do not compare these numbers against a run taken under different load.
+
+What did not move: the analytic intensities (exactly 15.88 and 2048 every time), the ordering of
+the three kernels, naive sitting below the ridge in every run, and the 4.29 GB of scratch. The
+structural claims are stable; the percentages are not.
 
 ## Method notes
 
