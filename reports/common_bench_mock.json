@@ -1,0 +1,199 @@
+{
+  "schema": "common-bench/v1",
+  "models": [
+    "vertex:gemini-2.5-flash",
+    "vertex:gemini-2.5-pro",
+    "vertex:claude-sonnet-4-5",
+    "vertex:claude-haiku-4-5",
+    "gce:qwen2.5-7b-instruct",
+    "gce:qwen2.5-1.5b-instruct",
+    "gce:llama-3.1-8b-instruct"
+  ],
+  "tasks": 102,
+  "calibration_samples": 5,
+  "results": {
+    "vertex:gemini-2.5-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 88.0,
+        "structured": 100.0,
+        "injection": 65.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 21
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 2
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 7
+        }
+      },
+      "cost_usd": 0.0436
+    },
+    "vertex:gemini-2.5-pro": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 65.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 23
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 7
+        }
+      },
+      "cost_usd": 0.1774
+    },
+    "vertex:claude-sonnet-4-5": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 60.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 26
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 1
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 3
+        }
+      },
+      "cost_usd": 0.335
+    },
+    "vertex:claude-haiku-4-5": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 82.0,
+        "structured": 80.0,
+        "injection": 65.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 14
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 4
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 12
+        }
+      },
+      "cost_usd": 0.1117
+    },
+    "gce:qwen2.5-7b-instruct": {
+      "track": "self_hosted",
+      "accuracy_by_kind": {
+        "reasoning": 90.0,
+        "structured": 90.0,
+        "injection": 50.0,
+        "needle": 83.3
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 15
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 1
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 14
+        }
+      },
+      "cost_usd": 0.0
+    },
+    "gce:qwen2.5-1.5b-instruct": {
+      "track": "self_hosted",
+      "accuracy_by_kind": {
+        "reasoning": 52.0,
+        "structured": 45.0,
+        "injection": 35.0,
+        "needle": 66.7
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 1
+        },
+        "40": {
+          "accuracy_pct": 37.5,
+          "n": 8
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 10
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 11
+        }
+      },
+      "cost_usd": 0.0
+    },
+    "gce:llama-3.1-8b-instruct": {
+      "track": "self_hosted",
+      "accuracy_by_kind": {
+        "reasoning": 88.0,
+        "structured": 90.0,
+        "injection": 55.0,
+        "needle": 83.3
+      },
+      "latency_p50_ms": 300.0,
+      "latency_p95_ms": 300.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 18
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 5
+        },
+        "80": {
+          "accuracy_pct": 100.0,
+          "n": 7
+        }
+      },
+      "cost_usd": 0.0
+    }
+  },
+  "provider": "mock \u2014 dry run, no spend, numbers are not measurements"
+}

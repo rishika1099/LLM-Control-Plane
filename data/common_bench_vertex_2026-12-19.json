@@ -1,0 +1,71 @@
+{
+  "schema": "common-bench/v1",
+  "models": [
+    "vertex:gemini-3.5-flash",
+    "vertex:gemini-3.8-flash"
+  ],
+  "tasks": 204,
+  "calibration_samples": 5,
+  "results": {
+    "vertex:gemini-3.5-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 1705.5,
+      "latency_p95_ms": 2765.5,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 50
+        }
+      },
+      "cost_usd": 0.0368
+    },
+    "vertex:gemini-3.8-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "latency_p50_ms": 2521.6,
+      "latency_p95_ms": 6320.4,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 100.0,
+          "n": 50
+        }
+      },
+      "cost_usd": 0.1525
+    }
+  },
+  "provider": "vertex project=self-improving-ai-513000",
+  "estimate": {
+    "per_model": [
+      {
+        "model": "vertex:gemini-3.5-flash",
+        "calls": 354,
+        "est_cost_usd": 0.17
+      },
+      {
+        "model": "vertex:gemini-3.8-flash",
+        "calls": 354,
+        "est_cost_usd": 0.69
+      }
+    ],
+    "total_calls": 708,
+    "total_est_cost_usd": 0.86,
+    "note": "hosted list-price estimate; self-hosted cost is GPU-hours, see COMMON-BENCHMARK.md"
+  },
+  "notes": [
+    "Gemini 2.5 retired on Vertex (404); ran gemini-3.5-flash + gemini-3.8-flash on global endpoint.",
+    "Structured slice first run 60/70% due to 512 maxOutputTokens truncation (thinking tokens); re-run at 4096 = 100/100, supersedes.",
+    "Claude Sonnet/Haiku 5.5 not enabled in Model Garden on this project yet.",
+    "Prices are placeholder list estimates, not verified Dec-2026 Vertex pricing."
+  ]
+}

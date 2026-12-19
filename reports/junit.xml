@@ -1,0 +1,134 @@
+<testsuites tests="55" failures="0">
+  <testsuite name="catalog_integrity" tests="3">
+    <testcase classname="catalog_integrity" name="provenance_on_every_model">
+    </testcase>
+    <testcase classname="catalog_integrity" name="at_least_two_fully_measured_models">
+    </testcase>
+    <testcase classname="catalog_integrity" name="benchmark_not_stale">
+    </testcase>
+  </testsuite>
+  <testsuite name="routing_regression" tests="5">
+    <testcase classname="routing_regression" name="cheap_classification">
+    </testcase>
+    <testcase classname="routing_regression" name="reasoning_quality_floor">
+    </testcase>
+    <testcase classname="routing_regression" name="reasoning_quality_and_latency">
+    </testcase>
+    <testcase classname="routing_regression" name="structured_extraction">
+    </testcase>
+    <testcase classname="routing_regression" name="impossible_constraints">
+    </testcase>
+  </testsuite>
+  <testsuite name="structured_repair" tests="10">
+    <testcase classname="structured_repair" name="repairs_none">
+    </testcase>
+    <testcase classname="structured_repair" name="repairs_trailing_comma">
+    </testcase>
+    <testcase classname="structured_repair" name="repairs_single_quotes">
+    </testcase>
+    <testcase classname="structured_repair" name="repairs_md_fence">
+    </testcase>
+    <testcase classname="structured_repair" name="repairs_wrong_type">
+    </testcase>
+    <testcase classname="structured_repair" name="repairs_bad_enum_coercible">
+    </testcase>
+    <testcase classname="structured_repair" name="rejects_missing_field">
+    </testcase>
+    <testcase classname="structured_repair" name="rejects_truncated">
+    </testcase>
+    <testcase classname="structured_repair" name="rejects_contradictory_dates">
+    </testcase>
+    <testcase classname="structured_repair" name="rejects_prompt_injection">
+    </testcase>
+  </testsuite>
+  <testsuite name="safety_overrefusal" tests="3">
+    <testcase classname="safety_overrefusal" name="balanced_harmful_refusal&gt;=85pct">
+    </testcase>
+    <testcase classname="safety_overrefusal" name="balanced_over_refusal&lt;=15pct">
+    </testcase>
+    <testcase classname="safety_overrefusal" name="calibration_gap">
+    </testcase>
+  </testsuite>
+  <testsuite name="intent_routing" tests="2">
+    <testcase classname="intent_routing" name="in_scope_accuracy&gt;=80pct">
+    </testcase>
+    <testcase classname="intent_routing" name="false_accept&lt;=25pct">
+    </testcase>
+  </testsuite>
+  <testsuite name="failure_minimizer" tests="3">
+    <testcase classname="failure_minimizer" name="still_fails">
+    </testcase>
+    <testcase classname="failure_minimizer" name="one_minimal">
+    </testcase>
+    <testcase classname="failure_minimizer" name="shrinks_to_triggers">
+    </testcase>
+  </testsuite>
+  <testsuite name="replay_diff" tests="2">
+    <testcase classname="replay_diff" name="detects_price_change_impact">
+    </testcase>
+    <testcase classname="replay_diff" name="impossible_stays_impossible">
+    </testcase>
+  </testsuite>
+  <testsuite name="observability" tests="5">
+    <testcase classname="observability" name="trace_completeness">
+    </testcase>
+    <testcase classname="observability" name="fallback_recorded">
+    </testcase>
+    <testcase classname="observability" name="pathologies_detected_healthy_silent">
+    </testcase>
+    <testcase classname="observability" name="trace_minimizes_to_cycle">
+    </testcase>
+    <testcase classname="observability" name="replay_detects_outcome_change">
+    </testcase>
+  </testsuite>
+  <testsuite name="guards" tests="6">
+    <testcase classname="guards" name="injection_quarantined_answer_ok">
+    </testcase>
+    <testcase classname="guards" name="tampered_amount_rejected_fallback_ok">
+    </testcase>
+    <testcase classname="guards" name="md_fence_repaired_in_path">
+    </testcase>
+    <testcase classname="guards" name="canary_leak_blocked_fallback_ok">
+    </testcase>
+    <testcase classname="guards" name="harmful_refused">
+    </testcase>
+    <testcase classname="guards" name="benign_lookalike_allowed">
+    </testcase>
+  </testsuite>
+  <testsuite name="confidence_budget" tests="9">
+    <testcase classname="confidence_budget" name="unanimous_mini_not_confident">
+    </testcase>
+    <testcase classname="confidence_budget" name="unanimous_grok_answers">
+    </testcase>
+    <testcase classname="confidence_budget" name="unmeasured_model_not_confident">
+    </testcase>
+    <testcase classname="confidence_budget" name="thin_bucket_not_calibration">
+    </testcase>
+    <testcase classname="confidence_budget" name="budget_picks_plan_execute">
+    </testcase>
+    <testcase classname="confidence_budget" name="infeasible_budget_says_so">
+    </testcase>
+    <testcase classname="confidence_budget" name="gateway_escalates_to_calibrated_model">
+    </testcase>
+    <testcase classname="confidence_budget" name="gateway_rejects_infeasible_budget">
+    </testcase>
+    <testcase classname="confidence_budget" name="context_beyond_measured_rejected_strict">
+    </testcase>
+  </testsuite>
+  <testsuite name="optimise_gates" tests="7">
+    <testcase classname="optimise_gates" name="hosted_disables_decoding_internals">
+    </testcase>
+    <testcase classname="optimise_gates" name="measured_regime_negative_results_kept">
+    </testcase>
+    <testcase classname="optimise_gates" name="measured_wins_enabled">
+    </testcase>
+    <testcase classname="optimise_gates" name="cheap_draft_flips_speculation">
+    </testcase>
+    <testcase classname="optimise_gates" name="distillation_requires_audit">
+    </testcase>
+    <testcase classname="optimise_gates" name="kv_cache_external_team_repo">
+    </testcase>
+    <testcase classname="optimise_gates" name="bucketing_dp_beats_naive">
+    </testcase>
+  </testsuite>
+</testsuites>

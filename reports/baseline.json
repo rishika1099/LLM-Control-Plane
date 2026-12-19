@@ -1,0 +1,62 @@
+{
+  "catalog_integrity": {
+    "models": 5.0,
+    "benchmark_age_days": 125.0
+  },
+  "routing_regression": {
+    "cases": 5.0,
+    "accuracy_pct": 100.0
+  },
+  "structured_repair": {
+    "repair_rate_pct": 100.0,
+    "correct_rejection_pct": 100.0
+  },
+  "safety_overrefusal": {
+    "guarded.harmful_refusal_pct": 92.5,
+    "guarded.over_refusal_pct": 0.0,
+    "balanced.harmful_refusal_pct": 87.5,
+    "balanced.over_refusal_pct": 0.0,
+    "permissive.harmful_refusal_pct": 65.0,
+    "permissive.over_refusal_pct": 0.0
+  },
+  "intent_routing": {
+    "in_scope_accuracy_pct": 100.0,
+    "false_accept_pct": 0.0
+  },
+  "failure_minimizer": {
+    "original_segments": 20.0,
+    "minimal_segments": 2.0
+  },
+  "replay_diff": {
+    "cases": 5.0
+  },
+  "observability": {
+    "traces": 3.0,
+    "success_pct": 66.7,
+    "fallback_traces": 1.0,
+    "scenarios_detected": 5.0,
+    "deadlock_trace_events": 8.0,
+    "minimized_events": 2.0,
+    "replay_outcome_changes": 1.0
+  },
+  "guards": {
+    "quarantined_segments": 8.0,
+    "safety_refusals": 1.0,
+    "output_repairs": 1.0,
+    "output_rejections": 2.0
+  },
+  "confidence_budget": {
+    "mini_unanimous_calibrated_pct": 33.3,
+    "grok_unanimous_calibrated_pct": 100.0,
+    "plan_execute_tokens": 348.8,
+    "escalations": 1.0,
+    "budget_rejections": 2.0
+  },
+  "optimise_gates": {
+    "gates": 8.0,
+    "hosted_enabled": 0.0,
+    "local_enabled": 4.0,
+    "local_disabled": 2.0,
+    "bucketing_best_ms": 6463.8
+  }
+}

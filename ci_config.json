@@ -1,0 +1,1 @@
+{"_note":"Numeric metrics may move this many points vs reports/baseline.json before the CI gate fails. Per-suite hard gates live in pipeline/evals.py checks.","regression_tolerance":2.0}

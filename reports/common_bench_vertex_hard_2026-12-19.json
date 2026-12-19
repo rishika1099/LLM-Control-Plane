@@ -1,0 +1,67 @@
+{
+  "schema": "common-bench/v1",
+  "models": [
+    "vertex:gemini-3.5-flash",
+    "vertex:gemini-3.8-flash"
+  ],
+  "tasks": 120,
+  "calibration_samples": 5,
+  "results": {
+    "vertex:gemini-3.5-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning_hard": 96.7
+      },
+      "latency_p50_ms": 2860.6,
+      "latency_p95_ms": 12289.0,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 96.6,
+          "n": 58
+        },
+        "20": {
+          "accuracy_pct": 0.0,
+          "n": 1
+        },
+        "60": {
+          "accuracy_pct": 100.0,
+          "n": 1
+        }
+      },
+      "cost_usd": 0.0117
+    },
+    "vertex:gemini-3.8-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning_hard": 97.5
+      },
+      "latency_p50_ms": 3021.4,
+      "latency_p95_ms": 14478.6,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 96.7,
+          "n": 60
+        }
+      },
+      "cost_usd": 0.0353
+    }
+  },
+  "provider": "vertex project=self-improving-ai-513000",
+  "estimate": {
+    "per_model": [
+      {
+        "model": "vertex:gemini-3.5-flash",
+        "calls": 270,
+        "est_cost_usd": 0.11
+      },
+      {
+        "model": "vertex:gemini-3.8-flash",
+        "calls": 270,
+        "est_cost_usd": 0.43
+      }
+    ],
+    "total_calls": 540,
+    "total_est_cost_usd": 0.54,
+    "note": "hosted list-price estimate; self-hosted cost is GPU-hours, see COMMON-BENCHMARK.md"
+  }
+}
