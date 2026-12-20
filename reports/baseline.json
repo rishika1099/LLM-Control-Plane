@@ -1,7 +1,12 @@
 {
+  "provenance": {
+    "source_repos": 22.0,
+    "values_checked": 65.0,
+    "values_matching": 65.0
+  },
   "catalog_integrity": {
     "models": 5.0,
-    "benchmark_age_days": 125.0
+    "benchmark_age_days": 126.0
   },
   "routing_regression": {
     "cases": 5.0,

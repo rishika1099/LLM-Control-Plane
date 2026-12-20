@@ -1,4 +1,12 @@
-<testsuites tests="55" failures="0">
+<testsuites tests="58" failures="0">
+  <testsuite name="provenance" tests="3">
+    <testcase classname="provenance" name="all_22_source_repos_present">
+    </testcase>
+    <testcase classname="provenance" name="copied_values_match_source">
+    </testcase>
+    <testcase classname="provenance" name="every_repo_names_its_consumer">
+    </testcase>
+  </testsuite>
   <testsuite name="catalog_integrity" tests="3">
     <testcase classname="catalog_integrity" name="provenance_on_every_model">
     </testcase>

@@ -38,11 +38,14 @@ def _regressions(results, baseline):
     for r in results:
         base = baseline.get(r.name, {})
         for key, value in _flatten(r.metrics).items():
-            if key not in base:
+            # Benchmark age grows every day by definition. It has its own
+            # 180-day hard gate in evals.py; treating it as a regression
+            # would fail CI two days after every baseline update.
+            if key not in base or key == "benchmark_age_days":
                 continue
             delta = value - base[key]
             # *_pct quality metrics: down is bad. false_accept/over_refusal: up is bad.
-            bad_up = any(s in key for s in ("false_accept", "over_refusal", "age"))
+            bad_up = any(s in key for s in ("false_accept", "over_refusal"))
             if (bad_up and delta > tol) or (not bad_up and delta < -tol):
                 regs.append(f"{r.name}.{key}: {base[key]} -> {value} (delta {delta:+.1f})")
     return regs

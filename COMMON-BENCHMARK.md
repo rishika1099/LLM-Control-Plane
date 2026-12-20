@@ -121,6 +121,37 @@ gpt-4o-mini's 33% in the original calibration repo) — agreement must be
 calibrated per model, which is the stage-5 design. Raw report:
 `data/common_bench_vertex_hard_2026-12-19.json`.
 
+## Correction, 2026-12-20: hard-suite numbers need a rerun
+
+Reviewing the harness turned up five problems in suite v1. The reports in
+`data/` are left as recorded. The code is now suite v2.
+
+1. **Three of 120 answer keys were wrong** (hard-18, hard-58, hard-98).
+   The sequential-percent generator rounded down at each step, so 774.4
+   was keyed as 774. A perfect model could score at most 97.5%, which is
+   exactly what gemini-3.8-flash scored.
+2. **Two of those three are in the 60 calibration tasks**, so a perfect
+   model would show 58 of 60 = 96.7% in the unanimous bucket. That is
+   exactly the 3.8 Flash result. The earlier reading, "unanimity is about
+   97%, not certainty", is therefore not supported by this run. The 33%
+   result for gpt-4o-mini comes from a different repo and is unaffected.
+3. **Votes were compared as raw text.** "42" and "**42**" counted as
+   disagreement, so agreement was understated for any model whose
+   formatting varies. This can produce non-monotonic buckets by itself,
+   so DeepSeek's buckets below should not be read as calibration.
+   Its 45.8% accuracy does not depend on voting; at most 2.5 points of
+   the shortfall can come from the wrong keys.
+4. **The spend estimate ignored `--n-calibration`.** It printed 270 calls
+   for runs that made 420, so the cap was checked against too low a
+   figure.
+5. **Gemini thinking tokens were not costed**, so Gemini `cost_usd`
+   values are understated.
+
+v1 did not keep raw replies, so these runs cannot be rescored. v2 writes
+them to a `.raw.jsonl` file next to each report. Reasoning settings were
+also not recorded or matched across providers, so DeepSeek against Gemini
+is not yet a like-for-like comparison.
+
 ## Grok, DeepSeek and Qwen wiring, 2026-12-20
 
 Grok 4.3, DeepSeek V4.1 Flash and Qwen3 235B were wired in through the
@@ -131,7 +162,7 @@ the same enablement pattern as Claude, so they still need a Model
 Garden enablement step before they can run.
 
 DeepSeek V4.1 Flash on the hard slice (120 tasks, calibration 60x5,
-270 calls, list price cost 0.0292 USD):
+420 calls, originally logged as 270, list price cost 0.0292 USD):
 
 | model | reasoning_hard | unanimous bucket | latency p50 / p95 |
 |---|---|---|---|

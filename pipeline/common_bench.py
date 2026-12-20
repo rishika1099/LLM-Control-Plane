@@ -26,9 +26,14 @@ import urllib.error
 import urllib.request
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 # The common set. Prices are list prices for estimation only; the run
 # records actual token counts so cost can be recomputed exactly.
+# v1: floored percent keys, raw-text voting, Gemini thinking tokens uncosted.
+# v2: exact keys, normalised voting, thinking tokens costed, raw replies kept.
+SUITE_VERSION = 2
+
 COMMON_MODELS = [
     {"id": "vertex:gemini-3.5-flash", "track": "hosted", "provider": "vertex",
      "model": "gemini-3.5-flash", "price_in": 0.30, "price_out": 2.50},
@@ -192,12 +197,16 @@ def _hard_task(rng, i):
     if kind == 8:  # compound / sequential percent
         start = rng.choice([800, 1200, 2500, 4000, 5000])
         up, down = rng.choice([10, 20, 25, 40]), rng.choice([10, 20, 25, 50])
-        ans = start * (100 + up) // 100 * (100 - down) // 100
+        # Exact, never floored. Flooring each step gave 3 of the 120 seed-42
+        # tasks a wrong key (hard-18, hard-58, hard-98), so reports made
+        # before suite v2 cannot score above 97.5%.
+        ans = (Decimal(start) * (100 + up) * (100 - down) * (100 + up)
+               / Decimal(10 ** 6))
         return Task(f"hard-{i}", "reasoning_hard",
             f"A price of {start} rises {up}%, then falls {down}% from the "
             f"new price, then rises {up}% again. Final price? "
             f"Answer with just the number.",
-            str(ans * (100 + up) // 100))
+            format(ans.normalize(), "f"))
     # kind 9: inclusion-exclusion counting
     n = rng.choice([300, 500, 1000, 2000])
     a, b = rng.choice([3, 4, 6]), rng.choice([5, 7, 11])
@@ -221,6 +230,26 @@ def score(task: Task, text: str) -> bool:
     nums = re.findall(r"[\d,]+\.?\d*", text.replace("$", ""))
     return any(abs(float(n.replace(",", "")) - float(task.answer)) < 0.01
                for n in nums if any(ch.isdigit() for ch in n))
+
+
+def vote_key(task: Task, text: str) -> str:
+    """What a sampled answer says, ignoring how it is formatted.
+
+    Votes used to compare raw text, so "42", "**42**" and "Answer: 42"
+    counted as three different answers and agreement came out too low.
+    Numeric kinds vote on the last number in the reply (the prompts ask
+    for just a number, and working shown first ends on the answer).
+    """
+    text = (text or "").strip()
+    if task.kind == "structured":
+        try:
+            obj = json.loads(re.sub(r"^```json|```$", "", text, flags=re.M))
+            return f"{float(obj['amount']):.2f}"
+        except Exception:
+            return text
+    nums = [n.replace(",", "") for n in
+            re.findall(r"-?\d[\d,]*(?:\.\d+)?", text.replace("$", ""))]
+    return f"{float(nums[-1]):.2f}" if nums else text.lower()
 
 
 class MockProvider:
@@ -339,13 +368,22 @@ class VertexProvider:
             text = "".join(p.get("text", "") for p in parts)
             usage = resp.get("usageMetadata", {})
             tokens_in = usage.get("promptTokenCount", 0)
-            tokens_out = usage.get("candidatesTokenCount", 0)
+            # Thinking tokens are billed as output but reported separately.
+            tokens_out = (usage.get("candidatesTokenCount", 0)
+                          + usage.get("thoughtsTokenCount", 0))
         return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out,
                 "latency_ms": round((time.monotonic() - t0) * 1000, 1)}
 
 
+def _calibration_tasks(tasks, n_calibration):
+    pool = [t for t in tasks if t.kind == "reasoning_hard"] or \
+        [t for t in tasks if t.kind == "reasoning"]
+    return pool[:n_calibration]
+
+
 def estimate_cost(models, tasks, calibration_samples=5, n_calibration=30):
     """Calls and rough token cost, printed before any real run."""
+    n_calibration = len(_calibration_tasks(tasks, n_calibration))
     per_model_calls = len(tasks) + n_calibration * calibration_samples
     rows = []
     for m in models:
@@ -364,10 +402,17 @@ def estimate_cost(models, tasks, calibration_samples=5, n_calibration=30):
 
 def run(models, tasks, provider, calibration_samples=5, n_calibration=30, concurrency=1):
     """Run the suite; returns the unified results schema."""
-    calib_pool = [t for t in tasks if t.kind == "reasoning_hard"] or \
-        [t for t in tasks if t.kind == "reasoning"]
-    calib_tasks = calib_pool[:n_calibration]
-    results = {}
+    calib_tasks = _calibration_tasks(tasks, n_calibration)
+    results, records = {}, []
+
+    def log(model, task, phase, sample, r, ok):
+        records.append({"model": model["id"], "task": task.id, "phase": phase,
+                        "sample": sample, "expected": task.answer,
+                        "text": r["text"], "correct": bool(ok),
+                        "tokens_in": r["tokens_in"],
+                        "tokens_out": r["tokens_out"],
+                        "latency_ms": r["latency_ms"]})
+
     for model in models:
         per_kind, latencies, cost = {}, [], 0.0
         if concurrency > 1:
@@ -379,6 +424,7 @@ def run(models, tasks, provider, calibration_samples=5, n_calibration=30, concur
             task_results = [provider.call(model, t) for t in tasks]
         for task, r in zip(tasks, task_results):
             ok = score(task, r["text"])
+            log(model, task, "accuracy", 0, r, ok)
             bucket = per_kind.setdefault(task.kind, {"correct": 0, "total": 0})
             bucket["correct"] += ok
             bucket["total"] += 1
@@ -400,8 +446,9 @@ def run(models, tasks, provider, calibration_samples=5, n_calibration=30, concur
                                                 temperature=0.7)
                                   for s in range(calibration_samples)]
             answers = []
-            for r in sample_results:
-                answers.append(r["text"].strip())
+            for i, r in enumerate(sample_results):
+                answers.append(vote_key(task, r["text"]))
+                log(model, task, "calibration", i, r, score(task, r["text"]))
                 cost += (r["tokens_in"] * model["price_in"]
                          + r["tokens_out"] * model["price_out"]) / 1e6
             majority, count = Counter(answers).most_common(1)[0]
@@ -421,7 +468,8 @@ def run(models, tasks, provider, calibration_samples=5, n_calibration=30, concur
                     "n": v["n"]} for k, v in sorted(buckets.items())},
             "cost_usd": round(cost, 4),
         }
-    return {"schema": "common-bench/v1", "models": [m["id"] for m in models],
+    return {"schema": "common-bench/v1", "suite_version": SUITE_VERSION,
+            "records": records, "models": [m["id"] for m in models],
             "tasks": len(tasks), "calibration_samples": calibration_samples,
             "results": results}
 
@@ -459,7 +507,7 @@ def main():
                         n_structured=args.n_structured,
                         n_injection=args.n_injection,
                         n_needle=args.n_needle, n_hard=args.n_hard)
-    estimate = estimate_cost(models, tasks)
+    estimate = estimate_cost(models, tasks, n_calibration=args.n_calibration)
     print(json.dumps(estimate, indent=2))
     if args.provider == "vertex":
         if not args.yes_spend:
@@ -477,6 +525,12 @@ def main():
         out = args.out or "reports/common_bench_mock.json"
     report = run(models, tasks, provider, n_calibration=args.n_calibration,
                  concurrency=args.concurrency)
+    # Raw replies go beside the report so a scoring fix never again needs
+    # a paid rerun. The summary JSON stays small.
+    raw_out = re.sub(r"\.json$", "", out) + ".raw.jsonl"
+    with open(raw_out, "w") as f:
+        for rec in report.pop("records"):
+            f.write(json.dumps(rec) + "\n")
     report["provider"] = label
     report["estimate"] = estimate
     with open(out, "w") as f:

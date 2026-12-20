@@ -56,7 +56,7 @@ enable at a predicted 2.47x.
 is worth as much as the optimisation that says "do".*
 
 ## Closing line
-`python3 -m pipeline.ci` — 11 suites, one gate, baseline-compared.
+`python3 -m pipeline.ci` — 12 suites, one gate, baseline-compared.
 Everything above is pinned by it, including the negative results, so a
 future change that quietly re-enables a losing optimisation fails CI.
 

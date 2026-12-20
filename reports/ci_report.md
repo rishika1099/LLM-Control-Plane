@@ -1,14 +1,22 @@
 # CI eval report — PASS
 
-Generated 2026-12-19T19:59:04+00:00
+Generated 2026-12-20T16:41:19+00:00
+
+## provenance (real) — PASS
+
+Metrics: `{"source_repos": 22, "values_checked": 65, "values_matching": 65}`
+
+- ✓ all_22_source_repos_present — missing: []
+- ✓ copied_values_match_source
+- ✓ every_repo_names_its_consumer
 
 ## catalog_integrity (real) — PASS
 
-Metrics: `{"models": 5, "fully_measured": ["grok:grok-4.3", "openai:gpt-4o"], "unknown_fields": {"anthropic:claude-sonnet-5": ["price_in_per_mtok"], "gemini:gemini-2.5-flash": ["total_latency_ms", "price_in_per_mtok"], "openai:gpt-4o-mini": ["reasoning_accuracy_pct"]}, "benchmark_age_days": 125}`
+Metrics: `{"models": 5, "fully_measured": ["grok:grok-4.3", "openai:gpt-4o"], "unknown_fields": {"anthropic:claude-sonnet-5": ["price_in_per_mtok"], "gemini:gemini-2.5-flash": ["total_latency_ms", "price_in_per_mtok"], "openai:gpt-4o-mini": ["reasoning_accuracy_pct"]}, "benchmark_age_days": 126}`
 
 - ✓ provenance_on_every_model
 - ✓ at_least_two_fully_measured_models — fully measured: ['grok:grok-4.3', 'openai:gpt-4o']
-- ✓ benchmark_not_stale — benchmark is 125 days old (gate: 180) — re-run soon
+- ✓ benchmark_not_stale — benchmark is 126 days old (gate: 180) — re-run soon
 
 ## routing_regression (real) — PASS
 
