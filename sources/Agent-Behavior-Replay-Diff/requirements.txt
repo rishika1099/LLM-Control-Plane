@@ -1,0 +1,3 @@
+# Core record/replay/diff is pure standard library.
+# The optional --live reproduction study uses a local model:
+# mlx-lm>=0.18

@@ -1,0 +1,47 @@
+{
+  "task": "How many metres taller is Mount Everest than the Eiffel Tower? Use the tools.",
+  "model": "scripted-v1",
+  "final_answer": "Mount Everest is 8519 metres taller than the Eiffel Tower.",
+  "metadata": {},
+  "steps": [
+    {
+      "index": 0,
+      "kind": "tool_call",
+      "tool": "search",
+      "arguments": {
+        "query": "mount everest height"
+      },
+      "result": "Mount Everest is 8,849 metres tall.",
+      "result_hash": "a168f9301c2b1807",
+      "model": "scripted-v1",
+      "latency_ms": 0.0,
+      "tokens": 0
+    },
+    {
+      "index": 1,
+      "kind": "tool_call",
+      "tool": "search",
+      "arguments": {
+        "query": "eiffel tower height"
+      },
+      "result": "The Eiffel Tower is 330 metres tall including antennas.",
+      "result_hash": "3afa06c990ad2e82",
+      "model": "scripted-v1",
+      "latency_ms": 0.0,
+      "tokens": 0
+    },
+    {
+      "index": 2,
+      "kind": "tool_call",
+      "tool": "calculator",
+      "arguments": {
+        "expression": "8849 - 330"
+      },
+      "result": "8519",
+      "result_hash": "f0a6eead2e3c918b",
+      "model": "scripted-v1",
+      "latency_ms": 0.03,
+      "tokens": 0
+    }
+  ]
+}
