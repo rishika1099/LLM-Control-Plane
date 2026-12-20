@@ -1,0 +1,54 @@
+{
+  "schema": "common-bench/v1",
+  "models": [
+    "vertex:deepseek-v4.1-flash"
+  ],
+  "tasks": 120,
+  "calibration_samples": 5,
+  "results": {
+    "vertex:deepseek-v4.1-flash": {
+      "track": "hosted",
+      "accuracy_by_kind": {
+        "reasoning_hard": 45.8
+      },
+      "latency_p50_ms": 868.9,
+      "latency_p95_ms": 9580.4,
+      "calibration_buckets": {
+        "100": {
+          "accuracy_pct": 36.4,
+          "n": 11
+        },
+        "20": {
+          "accuracy_pct": 57.9,
+          "n": 19
+        },
+        "40": {
+          "accuracy_pct": 13.3,
+          "n": 15
+        },
+        "60": {
+          "accuracy_pct": 14.3,
+          "n": 7
+        },
+        "80": {
+          "accuracy_pct": 25.0,
+          "n": 8
+        }
+      },
+      "cost_usd": 0.0292
+    }
+  },
+  "provider": "vertex project=self-improving-ai-513000",
+  "estimate": {
+    "per_model": [
+      {
+        "model": "vertex:deepseek-v4.1-flash",
+        "calls": 270,
+        "est_cost_usd": 0.06
+      }
+    ],
+    "total_calls": 270,
+    "total_est_cost_usd": 0.06,
+    "note": "hosted list-price estimate; self-hosted cost is GPU-hours, see COMMON-BENCHMARK.md"
+  }
+}

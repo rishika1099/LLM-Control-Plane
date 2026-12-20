@@ -120,3 +120,27 @@ higher latency. Unanimity is strong but not certainty (~97%, vs
 gpt-4o-mini's 33% in the original calibration repo) — agreement must be
 calibrated per model, which is the stage-5 design. Raw report:
 `data/common_bench_vertex_hard_2026-12-19.json`.
+
+## Grok, DeepSeek and Qwen wiring, 2026-12-20
+
+Grok 4.3, DeepSeek V4.1 Flash and Qwen3 235B were wired in through the
+Vertex OpenAI-compatible MaaS endpoint (global location, list prices
+checked 2026-12-20). Only DeepSeek answered on this project. Grok 4.3
+and Qwen3 235B returned 404 publisher model not found or no access,
+the same enablement pattern as Claude, so they still need a Model
+Garden enablement step before they can run.
+
+DeepSeek V4.1 Flash on the hard slice (120 tasks, calibration 60x5,
+270 calls, list price cost 0.0292 USD):
+
+| model | reasoning_hard | unanimous bucket | latency p50 / p95 |
+|---|---|---|---|
+| deepseek-v4.1-flash | 45.8% | 36.4% right (n=11) | 869ms / 9580ms |
+
+Calibration buckets were non-monotonic (20% agreement: 57.9% right,
+n=19; 40%: 13.3%, n=15), so agreement carries almost no signal for
+this model on this suite. Spot checks showed terse answers with no
+visible working, wrong by small margins. This is the cheap tier
+failure mode the confidence gate exists for: low price, fast median
+latency, and unanimity that must not be trusted. Raw report:
+`data/common_bench_vertex_hard_deepseek_2026-12-20.json`.
