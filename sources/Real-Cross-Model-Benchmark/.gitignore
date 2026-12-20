@@ -1,0 +1,8 @@
+# NEVER commit real API keys
+keys.env
+*.key
+.env
+
+__pycache__/
+*.pyc
+.DS_Store
