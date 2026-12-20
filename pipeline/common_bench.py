@@ -38,6 +38,19 @@ COMMON_MODELS = [
      "model": "claude-sonnet-5-5", "price_in": 3.0, "price_out": 15.0},
     {"id": "vertex:claude-haiku-5-5", "track": "hosted", "provider": "vertex",
      "model": "claude-haiku-5-5", "price_in": 1.0, "price_out": 5.0},
+    # Partner and open models via the Vertex OpenAI-compatible MaaS
+    # endpoint. Prices below are list prices checked 2026-12-20, unlike
+    # the Gemini and Claude placeholders above, which task (a) replaces.
+    {"id": "vertex:grok-4.3", "track": "hosted", "provider": "vertex",
+     "model": "xai/grok-4.3", "api": "maas",
+     "price_in": 1.25, "price_out": 2.50},
+    {"id": "vertex:deepseek-v4.1-flash", "track": "hosted",
+     "provider": "vertex", "model": "deepseek-ai/deepseek-v4.1-flash-maas",
+     "api": "maas", "price_in": 0.30, "price_out": 1.20},
+    {"id": "vertex:qwen3-235b-a22b", "track": "hosted",
+     "provider": "vertex",
+     "model": "qwen/qwen3-235b-a22b-instruct-2507-maas",
+     "api": "maas", "price_in": 0.22, "price_out": 0.88},
     {"id": "gce:qwen2.5-7b-instruct", "track": "self_hosted", "provider": "http",
      "model": "Qwen/Qwen2.5-7B-Instruct", "price_in": 0.0, "price_out": 0.0},
     {"id": "gce:qwen2.5-1.5b-instruct", "track": "self_hosted", "provider": "http",
@@ -218,6 +231,8 @@ class MockProvider:
     """
     SKILL = {"vertex:gemini-3.5-flash": 0.9, "vertex:gemini-3.8-flash": 0.97,
              "vertex:claude-sonnet-5-5": 0.97, "vertex:claude-haiku-5-5": 0.85,
+             "vertex:grok-4.3": 0.95, "vertex:deepseek-v4.1-flash": 0.9,
+             "vertex:qwen3-235b-a22b": 0.9,
              "gce:qwen2.5-7b-instruct": 0.88, "gce:qwen2.5-1.5b-instruct": 0.6,
              "gce:llama-3.1-8b-instruct": 0.86}
 
@@ -287,7 +302,19 @@ class VertexProvider:
         prompt = (f"{task.context}\n\n{task.prompt}" if task.context
                   else task.prompt)
         t0 = time.monotonic()
-        if "claude" in model["model"]:
+        if model.get("api") == "maas":
+            url = (f"https://aiplatform.googleapis.com/v1/projects/"
+                   f"{self.project}/locations/global/endpoints/openapi/"
+                   f"chat/completions")
+            body = {"model": model["model"],
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": temperature, "max_tokens": 4096}
+            resp = self.transport(url, body)
+            text = resp["choices"][0]["message"].get("content") or ""
+            usage = resp.get("usage", {})
+            tokens_in = usage.get("prompt_tokens", 0)
+            tokens_out = usage.get("completion_tokens", 0)
+        elif "claude" in model["model"]:
             url = (f"https://aiplatform.googleapis.com/v1/projects/{self.project}"
                    f"/locations/global/publishers/anthropic/models/"
                    f"{model['model']}:rawPredict")

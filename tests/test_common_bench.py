@@ -33,6 +33,10 @@ class CommonBenchTests(unittest.TestCase):
 
         def fake_transport(url, body):
             calls.append((url, body))
+            if "openapi" in url:
+                return {"choices": [{"message": {"content": "42"}}],
+                        "usage": {"prompt_tokens": 10,
+                                  "completion_tokens": 2}}
             if "anthropic" in url:
                 return {"content": [{"text": "42"}],
                         "usage": {"input_tokens": 10, "output_tokens": 2}}
@@ -44,7 +48,7 @@ class CommonBenchTests(unittest.TestCase):
                                   transport=fake_transport)
         task = build_tasks(n_reasoning=1, n_structured=0,
                            n_injection=0, n_needle=0)[0]
-        for model in COMMON_MODELS[:4]:
+        for model in COMMON_MODELS[:7]:
             r = provider.call(model, task)
             self.assertEqual(r["text"], "42")
             self.assertEqual(r["tokens_in"], 10)
@@ -53,6 +57,12 @@ class CommonBenchTests(unittest.TestCase):
         self.assertIn("publishers/anthropic/models/claude-sonnet-5-5:rawPredict",
                       calls[2][0])
         self.assertEqual(calls[2][1]["anthropic_version"], "vertex-2023-10-16")
+        self.assertIn("locations/global/endpoints/openapi/chat/completions",
+                      calls[4][0])
+        self.assertEqual([c[1]["model"] for c in calls[4:]],
+                         ["xai/grok-4.3",
+                          "deepseek-ai/deepseek-v4.1-flash-maas",
+                          "qwen/qwen3-235b-a22b-instruct-2507-maas"])
 
     def test_cost_estimate_counts_calls(self):
         est = estimate_cost(COMMON_MODELS, build_tasks())
