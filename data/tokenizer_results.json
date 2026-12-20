@@ -1,0 +1,97 @@
+{
+  "provenance": "Tokenizer-Cost-Across-Languages results/tax.json, generated 2026-08-30, 377 translations of the Universal Declaration of Human Rights, OpenAI o200k encoding (median characters per token by script)",
+  "encoding": "o200k (GPT-4o era)",
+  "english_chars_per_token": 5.38,
+  "latin_rule_chars_per_token": 4.0,
+  "latin_rule_note": "Latin script does not identify the language: English measured 5.38 characters per token, the median of 312 Latin-script languages 2.87. The old 4-characters rule sits between them and is kept for Latin text.",
+  "scripts": {
+    "Arabic": {
+      "chars_per_token": 2.891,
+      "languages": 8
+    },
+    "Armenian": {
+      "chars_per_token": 3.627,
+      "languages": 1
+    },
+    "Bengali": {
+      "chars_per_token": 2.958,
+      "languages": 1
+    },
+    "Cyrillic": {
+      "chars_per_token": 2.687,
+      "languages": 25
+    },
+    "Devanagari": {
+      "chars_per_token": 3.052,
+      "languages": 7
+    },
+    "Ethiopic": {
+      "chars_per_token": 0.533,
+      "languages": 2
+    },
+    "Georgian": {
+      "chars_per_token": 3.502,
+      "languages": 1
+    },
+    "Greek": {
+      "chars_per_token": 2.147,
+      "languages": 2
+    },
+    "Gujarati": {
+      "chars_per_token": 2.939,
+      "languages": 1
+    },
+    "Gurmukhi": {
+      "chars_per_token": 1.999,
+      "languages": 1
+    },
+    "Hangul": {
+      "chars_per_token": 1.772,
+      "languages": 1
+    },
+    "Hebrew": {
+      "chars_per_token": 2.508,
+      "languages": 2
+    },
+    "Japanese": {
+      "chars_per_token": 1.169,
+      "languages": 1
+    },
+    "Kannada": {
+      "chars_per_token": 2.464,
+      "languages": 1
+    },
+    "Khmer": {
+      "chars_per_token": 1.651,
+      "languages": 1
+    },
+    "Lao": {
+      "chars_per_token": 0.555,
+      "languages": 1
+    },
+    "Latin": {
+      "chars_per_token": 2.869,
+      "languages": 312
+    },
+    "Malayalam": {
+      "chars_per_token": 2.979,
+      "languages": 1
+    },
+    "Myanmar": {
+      "chars_per_token": 1.866,
+      "languages": 1
+    },
+    "Tamil": {
+      "chars_per_token": 2.793,
+      "languages": 1
+    },
+    "Thai": {
+      "chars_per_token": 2.4,
+      "languages": 1
+    },
+    "Tibetan": {
+      "chars_per_token": 0.668,
+      "languages": 1
+    }
+  }
+}

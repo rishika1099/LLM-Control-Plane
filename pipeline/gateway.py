@@ -18,11 +18,13 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .catalog import ModelEntry, build_catalog
-from .confidence import (assess, context_budget, escalation_target,
+from .confidence import (assess, clarify_advice, context_budget,
+                         escalation_target,
                          plan_architecture)
 from .guards import (build_guarded_prompt, output_guard, quarantine_context,
                      safety_check)
 from .router import RouteRequest, route
+from .tokens import count_tokens, estimate_tokens
 from .tracing import TraceRecorder
 
 API_KEYS = {"demo-key"}
@@ -96,7 +98,7 @@ class MockBackend:
         if entry.id in self.fail_models:
             raise RuntimeError(f"backend_unavailable: {entry.id}")
         time.sleep(0.01)  # stand-in; reported latency is the measured one
-        tokens_in = max(1, len(prompt) // 4)
+        tokens_in = estimate_tokens(prompt)
         tokens_out = 150  # matches router's expected_output_tokens default
         text = f"[{entry.id}] simulated response"
         if structured or fault:  # structured JSON, optionally faulted
@@ -258,8 +260,21 @@ class Gateway:
                                       "accuracy floor within the token budget",
                              "budget_plan": budget_plan, "trace": trace}
         context_advice = None
-        if body.get("context_tokens") is not None:
-            context_advice = context_budget(int(body["context_tokens"]))
+        context_tokens = body.get("context_tokens")
+        estimated = None
+        if context_tokens is None and body.get("context_policy") is not None:
+            # Not supplied: count the text, by script (stage 1 tokens).
+            estimated = count_tokens(effective_prompt)
+            context_tokens = estimated["tokens"]
+        if context_tokens is not None:
+            context_advice = context_budget(int(context_tokens))
+            if estimated is not None:
+                context_advice = {**context_advice, "estimated_tokens":
+                                  estimated["tokens"],
+                                  "chars_by_script":
+                                  estimated["chars_by_script"],
+                                  "unmeasured_scripts":
+                                  estimated["unmeasured_scripts"]}
             rec.event("confidence", "budget", "context", parent=root.span_id,
                       status="ok" if context_advice["within_measured_range"]
                       else "error", **context_advice)
@@ -275,7 +290,7 @@ class Gateway:
 
         req = RouteRequest(
             task=body.get("task", "chat"),
-            prompt_tokens=max(1, len(effective_prompt) // 4),
+            prompt_tokens=estimate_tokens(effective_prompt),
             min_reasoning_accuracy_pct=body.get("min_reasoning_accuracy_pct"),
             structured_required=bool(body.get("structured_required", False)),
             latency_budget_ms=body.get("latency_budget_ms"),
@@ -383,8 +398,10 @@ class Gateway:
             confidence = None
             samples = body.get("sample_answers")
             threshold = body.get("confidence_threshold_pct")
+            clarify = None
             if samples:
                 confidence = assess(samples, entry.id, threshold)
+                clarify = clarify_advice(samples, body.get("task", "chat"))
                 rec.event("confidence", "confidence", "assess",
                           parent=root.span_id,
                           status="ok" if confidence["decision"] == "answer"
@@ -406,6 +423,7 @@ class Gateway:
                         return 200, {"model": entry.id, "text": None,
                                      "abstained": True,
                                      "confidence": confidence,
+                                     "clarify": clarify,
                                      "budget_plan": budget_plan,
                                      "context_advice": context_advice,
                                      "cost_usd": result["cost_usd"],
@@ -446,6 +464,7 @@ class Gateway:
                                 "confidence": confidence,
                                 "escalation_confidence": assess(
                                     samples, target.id, threshold),
+                                "clarify": clarify,
                                 "budget_plan": budget_plan,
                                 "context_advice": context_advice,
                                 "tokens_in": esc["tokens_in"],
@@ -467,6 +486,7 @@ class Gateway:
                         "guard": {"quarantined_segments": len(quarantine["removed"]),
                                   "output_stages": guard["stages"]},
                         "confidence": confidence,
+                        "clarify": clarify,
                         "budget_plan": budget_plan,
                         "context_advice": context_advice,
                         "tokens_in": result["tokens_in"],

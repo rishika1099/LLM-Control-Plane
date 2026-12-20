@@ -188,7 +188,7 @@ class DashboardTests(unittest.TestCase):
         self.assertIsNone(re.search(r'<(script|link|img)[^>]+(src|href)=', html))
         raw = re.search(r'type="application/json">(.*?)</script>', html, re.S)
         data = json.loads(raw.group(1).replace("<\\/", "</"))
-        self.assertEqual(len(data["repos"]), 22)
+        self.assertEqual(len(data["repos"]), 24)
         self.assertEqual(len(data["routes"]), 96)
         # the README's headline case: one eligible model, and it is down
         case = data["routes"][dashboard.route_key(95, 2000, False,

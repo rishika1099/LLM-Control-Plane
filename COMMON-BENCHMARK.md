@@ -1,6 +1,6 @@
 # Common-model benchmark
 
-The 22 source repos measured different models on different tasks, so their
+The source repos measured different models on different tasks, so their
 numbers cannot be compared. This benchmark gives every model the same
 questions, the same scoring and the same report format.
 
@@ -78,6 +78,27 @@ waits. A model without a full set of replies gets no score.
 - Prices for Gemini and Gemma come from Google's price page. Prices for
   gpt-oss, DeepSeek and GLM come from third-party lists. Gemini 3.8 Flash
   is on a promotional price until 31 December 2026, then doubles.
+
+## Reasoning questions from another repo, tried and not added
+
+LLM-Reasoning-Regression-Tests has 24 questions in six groups: arithmetic,
+multi-step, dates, logic, following instructions and trick questions. The
+plan was to add them only if they showed differences between models that
+the maths questions miss. They were run on the four Mac models at
+temperature 0, scored with that repo's own checker.
+
+| Model | Score | Arithmetic | Multi-step | Dates | Logic | Instructions | Trick |
+|---|---|---|---|---|---|---|---|
+| gemma-4-e4b | 16 of 24 | 2/4 | 1/4 | 3/4 | 4/4 | 3/4 | 3/4 |
+| ministral-3-8b | 16 of 24 | 1/4 | 2/4 | 2/4 | 4/4 | 3/4 | 4/4 |
+| qwen3.5-9b | 15 of 24 | 1/4 | 0/4 | 4/4 | 4/4 | 3/4 | 3/4 |
+| qwen2.5-1.5b | 10 of 24 | 1/4 | 0/4 | 1/4 | 3/4 | 3/4 | 2/4 |
+
+Three models are within one question of each other, while the maths
+questions spread them from 2.5% to 24.2%. The groups show every model doing
+better on logic and dates than on arithmetic, but with 4 questions a group
+that is weak evidence. Not added. Replies are in
+`data/reasoning_trial_2026-12-20.json`.
 
 ## Check or rerun it
 

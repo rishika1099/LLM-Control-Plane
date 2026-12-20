@@ -20,8 +20,15 @@ comfortable than the usual story:
   so at that scale the context decision is about cost/latency, not
   accuracy. Beyond 16k nothing was measured, and this module says
   so instead of extrapolating a lost-in-the-middle curve.
+- Underspecified-Question-Detector: when sampled answers to a short open
+  question scatter, the question is often vague rather than hard. Answer
+  entropy told the 15 vague questions from the 15 clear ones at AUC 0.90.
+  `clarify_advice` suggests asking the user instead of escalating. It is
+  advice only: the cutoff was picked on the same 30 questions.
 """
 import json
+import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -30,7 +37,9 @@ _RESULTS = json.loads((DATA / "confidence_results.json").read_text())
 CALIBRATION = _RESULTS["calibration"]
 ARCHITECTURES = _RESULTS["architectures"]
 LONG_CONTEXT = _RESULTS["long_context"]
+AMBIGUITY = _RESULTS["ambiguity"]
 PROVENANCE = _RESULTS["provenance"]
+CLARIFY_TASKS = {"chat"}  # the detector was measured on short open questions
 
 
 MIN_BUCKET_N = 3  # buckets thinner than this are anecdotes, not calibration
@@ -156,3 +165,49 @@ def context_budget(context_tokens: int) -> dict:
                       "measured range; accuracy there is unmeasured, so "
                       "retrieve the relevant slice instead of assuming "
                       "the model will find it in the middle"}
+
+
+def _answer_key(answer) -> str:
+    """Underspecified-Question-Detector's equivalence step: "1945" and
+    "in 1945." count as one answer. The cutoff was measured with it."""
+    a = str(answer).lower().strip().rstrip(".")
+    a = re.sub(r"^(the|a|an|in|it is|it's|around|about|approximately)\s+",
+               "", a)
+    nums = re.findall(r"-?\d[\d,\.]*", a)
+    if nums:
+        return "num:" + nums[0].replace(",", "")
+    return " ".join(re.sub(r"[^a-z0-9 ]", "", a).split()[:4])
+
+
+def answer_entropy(samples: list) -> float:
+    """Entropy of the answer groups, scaled to 0..1 by the sample count."""
+    groups = Counter(_answer_key(s) for s in samples)
+    n = sum(groups.values())
+    if n <= 1:
+        return 0.0
+    h = -sum(c / n * math.log(c / n) for c in groups.values())
+    return h / math.log(n)
+
+
+def clarify_advice(samples: list, task: str = "chat") -> dict | None:
+    """Should the caller ask the user what they meant? Advice only."""
+    if not samples or len(samples) < 2:
+        return None
+    a = AMBIGUITY
+    h = round(answer_entropy(samples), 3)
+    out = {"entropy": h, "threshold": a["entropy_threshold"],
+           "samples": len(samples)}
+    if task not in CLARIFY_TASKS:
+        return {**out, "suggest": False,
+                "reason": f"measured only on short open questions; for a "
+                          f"{task} task, disagreement more likely means the "
+                          "question is hard, so escalate instead"}
+    suggest = h >= a["entropy_threshold"]
+    reason = (f"answer entropy {h} vs cutoff {a['entropy_threshold']}: "
+              f"this cutoff separated vague from clear questions with AUC "
+              f"{a['auc']} on {a['questions']} questions, the same ones it "
+              "was chosen on")
+    if suggest and len(samples) < a["samples_per_question"]:
+        reason += (f"; with {len(samples)} samples any disagreement passes "
+                   f"it (it was measured with {a['samples_per_question']})")
+    return {**out, "suggest": suggest, "reason": reason}

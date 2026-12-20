@@ -1,0 +1,2 @@
+tiktoken>=0.5
+nltk>=3.8
