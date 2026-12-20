@@ -1,0 +1,300 @@
+{
+  "data_source": "real API calls",
+  "generated_at": "2026-08-16 15:59",
+  "backends": {
+    "small-fast": "openai:gpt-4o-mini",
+    "large-smart": "anthropic:claude-haiku-4-5"
+  },
+  "n_requests": 60,
+  "concurrency": 6,
+  "rps": 7.03,
+  "metrics": {
+    "requests": 60,
+    "cache_hits": 20,
+    "cache_hit_pct": 33.3,
+    "rate_limited": 0,
+    "auth_failures": 0,
+    "validation_rejects": 0,
+    "retries": 5,
+    "fallbacks": 0,
+    "breaker_rejects": 0,
+    "errors": 0,
+    "p50_ms": 719.0,
+    "p95_ms": 1950.55,
+    "p99_ms": 2246.64,
+    "cost_usd": 0.0066,
+    "tokens_in": 1635,
+    "tokens_out": 1634,
+    "per_model": {
+      "small-fast": {
+        "calls": 26,
+        "failures": 0,
+        "cost": 0.00045555000000000004
+      },
+      "large-smart": {
+        "calls": 14,
+        "failures": 5,
+        "cost": 0.006127
+      }
+    },
+    "recent_traces": [
+      {
+        "stages": {
+          "auth_ms": 0.005
+        },
+        "cache": "hit",
+        "total_ms": 0.03,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.006,
+          "backend_ms": 1099.43
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1105.79,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.01,
+          "backend_ms": 669.96
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 670.04,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 1262.94
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1281.33,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 1049.54
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1049.6,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.004,
+          "backend_ms": 712.32
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 712.38,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 840.6
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 840.68,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 1982.16
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1982.25,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005
+        },
+        "cache": "hit",
+        "total_ms": 0.03,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.004
+        },
+        "cache": "hit",
+        "total_ms": 0.1,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.009,
+          "backend_ms": 624.95
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 625.03,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.003,
+          "backend_ms": 1950.47
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1950.55,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.009
+        },
+        "cache": "hit",
+        "total_ms": 0.06,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007
+        },
+        "cache": "hit",
+        "total_ms": 0.05,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.008,
+          "backend_ms": 1038.29
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 1038.36,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.008
+        },
+        "cache": "hit",
+        "total_ms": 0.07,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007
+        },
+        "cache": "hit",
+        "total_ms": 0.15,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 843.73
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 843.8,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.011
+        },
+        "cache": "hit",
+        "total_ms": 0.06,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.004,
+          "backend_ms": 1884.58
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1890.71,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.003,
+          "backend_ms": 1313.52
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1313.57,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 520.6
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 520.7,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.005,
+          "backend_ms": 911.81
+        },
+        "cache": "miss",
+        "model": "small-fast",
+        "total_ms": 911.88,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.008,
+          "backend_ms": 1820.3
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1820.39,
+        "status": 200
+      },
+      {
+        "stages": {
+          "auth_ms": 0.007,
+          "backend_ms": 1178.15
+        },
+        "cache": "miss",
+        "model": "large-smart",
+        "total_ms": 1184.54,
+        "status": 200
+      }
+    ]
+  },
+  "status_hist": {
+    "200": 60
+  },
+  "timeline": [
+    {
+      "phase": "healthy",
+      "secs": 4.23,
+      "p50_ms": 740.41,
+      "p95_ms": 1767.2,
+      "cache_hit_pct": 33.3,
+      "fallbacks": 0,
+      "errors": 0
+    },
+    {
+      "phase": "brownout",
+      "secs": 4.31,
+      "p50_ms": 719.0,
+      "p95_ms": 1950.55,
+      "cache_hit_pct": 33.3,
+      "fallbacks": 0,
+      "errors": 0
+    }
+  ]
+}
