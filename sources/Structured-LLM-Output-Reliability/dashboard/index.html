@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Output Reliability Harness</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 06</div>
+    <h1>LLM Output Reliability Harness</h1>
+    <p id="sub">Structured-output reliability measured on <strong>real models</strong>: how often does a response parse and match the required schema, and how much does a repair pipeline recover?</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Valid-on-first-try, by prompting strategy</h2>
+    <p class="sub">strict parse: the raw response must itself be schema-valid JSON</p>
+    <div id="c-raw"></div>
+  </div>
+
+  <div class="card">
+    <h2>What the repair pipeline recovers</h2>
+    <p class="sub">same responses, after stripping fences / extracting the object / fixing trailing commas</p>
+    <div id="c-repair"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Real fault profile</h2>
+      <p class="sub">what actually went wrong across all strategies and models</p>
+      <div id="c-faults"></div>
+    </div>
+    <div class="card">
+      <h2>Which repair stage fired</h2>
+      <p class="sub">the fix that actually did the work</p>
+      <div id="c-stages"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Full results</h2>
+    <div id="t-all"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, R = D.results;
+const M = D.models, S = D.strategies, short = m => m.split(":")[1] || m;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.n_cases} extraction tasks</strong> per strategy per model, ${D.generated_at}.`;
+
+// aggregate faults / stages across everything
+const faults = {}, stages = {};
+M.forEach(m => S.forEach(s => {
+  Object.entries(R[m][s].faults || {}).forEach(([k,v]) => faults[k]=(faults[k]||0)+v);
+  Object.entries(R[m][s].repair_stages || {}).forEach(([k,v]) => stages[k]=(stages[k]||0)+v);
+}));
+
+const plainAvg = M.reduce((s,m)=>s+R[m].plain.raw_valid_pct,0)/M.length;
+const bestStratAvg = s => M.reduce((a,m)=>a+R[m][s].raw_valid_pct,0)/M.length;
+const bestStrat = S.reduce((a,b)=> bestStratAvg(a) >= bestStratAvg(b) ? a : b);
+const repairedAvg = M.reduce((s,m)=>s+R[m].plain.repaired_valid_pct,0)/M.length;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "live API calls, strict schema check" },
+  { k: "Plain prompting", v: plainAvg.toFixed(0) + "%", d: "valid on first try (avg)", dir: plainAvg < 60 ? "down" : "up" },
+  { k: "After repair", v: repairedAvg.toFixed(0) + "%", d: "same responses, repaired", dir: "up" },
+  { k: "Best strategy", v: bestStratAvg(bestStrat).toFixed(0) + "%", d: bestStrat + " prompting", dir: "up" },
+]);
+
+C.groupedBar(document.getElementById("c-raw"), {
+  labels: S,
+  series: M.map(m => ({ name: short(m), values: S.map(s => R[m][s].raw_valid_pct) })),
+  unit: "%", height: 250,
+});
+C.groupedBar(document.getElementById("c-repair"), {
+  labels: S,
+  series: M.map(m => ({ name: short(m), values: S.map(s => R[m][s].repaired_valid_pct) })),
+  unit: "%", height: 250,
+});
+
+const fk = Object.keys(faults);
+if (fk.length) {
+  C.bar(document.getElementById("c-faults"), {
+    labels: fk.map(k=>k.replace(/_/g," ")), values: fk.map(k=>faults[k]),
+    showValues: true, digits: 0, color: "var(--status-critical)",
+  });
+} else {
+  document.getElementById("c-faults").innerHTML = '<p class="sub">no faults recorded</p>';
+}
+const sk = Object.keys(stages);
+if (sk.length) {
+  C.bar(document.getElementById("c-stages"), {
+    labels: sk.map(k=>k.replace(/_/g," ")), values: sk.map(k=>stages[k]),
+    showValues: true, digits: 0, color: "var(--s5)",
+  });
+} else {
+  document.getElementById("c-stages").innerHTML = '<p class="sub">no repairs needed</p>';
+}
+
+const rows = [];
+M.forEach(m => S.forEach(s => rows.push({
+  m: short(m), s,
+  raw: R[m][s].raw_valid_pct + "%",
+  rep: R[m][s].repaired_valid_pct + "%",
+  lift: (R[m][s].lift_pts > 0 ? "+" : "") + R[m][s].lift_pts + " pts",
+  f: Object.keys(R[m][s].faults || {}).join(", ") || "none",
+})));
+C.table(document.getElementById("t-all"),
+  [{key:"m",label:"Model"},{key:"s",label:"Strategy"},{key:"raw",label:"Valid raw",num:true},
+   {key:"rep",label:"Valid + repair",num:true},{key:"lift",label:"Repair lift",num:true},
+   {key:"f",label:"Faults seen"}],
+  rows);
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{
+  "data_source": "real API calls",
+  "n_cases": 10,
+  "strategies": [
+    "plain",
+    "strict",
+    "system"
+  ],
+  "models": [
+    "openai:gpt-4o-mini",
+    "anthropic:claude-haiku-4-5",
+    "grok:grok-4.3"
+  ],
+  "results": {
+    "openai:gpt-4o-mini": {
+      "plain": {
+        "raw_valid_pct": 0.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 100.0,
+        "faults": {
+          "unparseable": 10
+        },
+        "repair_stages": {
+          "strip_fence": 10
+        }
+      },
+      "strict": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      },
+      "system": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      }
+    },
+    "anthropic:claude-haiku-4-5": {
+      "plain": {
+        "raw_valid_pct": 0.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 100.0,
+        "faults": {
+          "unparseable": 10
+        },
+        "repair_stages": {
+          "strip_fence": 10
+        }
+      },
+      "strict": {
+        "raw_valid_pct": 90.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 10.0,
+        "faults": {
+          "unparseable": 1
+        },
+        "repair_stages": {
+          "strip_fence": 1
+        }
+      },
+      "system": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      }
+    },
+    "grok:grok-4.3": {
+      "plain": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      },
+      "strict": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      },
+      "system": {
+        "raw_valid_pct": 100.0,
+        "repaired_valid_pct": 100.0,
+        "lift_pts": 0.0,
+        "faults": {},
+        "repair_stages": {}
+      }
+    }
+  },
+  "generated_at": "2026-08-05 20:41"
+}
