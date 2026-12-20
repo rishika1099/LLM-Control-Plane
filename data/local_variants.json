@@ -1,0 +1,142 @@
+{
+  "_about": "Local Qwen2.5 variants measured with MLX. sweep: Local-LLM-Energy-Cost-Frontier (12 arithmetic problems, exact match). profile: LLM-Inference-Profiler (1.5B only; 16 arithmetic and 8 recall questions, TTFT and memory by prompt length, one run each).",
+  "profiler_hardware": "Apple M4, 16 GB unified memory (MLX / Metal)",
+  "profiler_measured": "2026-08-16 15:45",
+  "sweep_hardware": null,
+  "sweep_measured": "2026-08-23T09:02:58+00:00",
+  "energy": {
+    "measured": false,
+    "reason": "No power sampler was available: powermetrics needs root and the battery sampler only works off AC power. Energy stays unmeasured."
+  },
+  "quality_questions": {
+    "profile_arithmetic": 16,
+    "profile_recall": 8
+  },
+  "variants": {
+    "1.5B-4bit": {
+      "repo": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+      "params_b": 1.5,
+      "bits": 4,
+      "speculative_draft": null,
+      "sweep": {
+        "accuracy_pct": 100.0,
+        "problems": 12,
+        "tokens_per_second": 91.94,
+        "peak_memory_gb": 1.007
+      },
+      "profile": {
+        "ttft_ms": 552.1,
+        "itl_ms": 12.71,
+        "generation_tps": 79.9,
+        "prompt_tokens": 379,
+        "peak_memory_gb": 1.339,
+        "arithmetic_pct": 75.0,
+        "recall_pct": 100.0,
+        "ttft_ms_by_context": {
+          "128": 204.7,
+          "256": 342.8,
+          "512": 1069.3,
+          "1024": 1627.7
+        },
+        "peak_memory_gb_by_context": {
+          "128": 1.025,
+          "256": 1.121,
+          "512": 1.339,
+          "1024": 1.436
+        }
+      }
+    },
+    "1.5B-8bit": {
+      "repo": "mlx-community/Qwen2.5-1.5B-Instruct-8bit",
+      "params_b": 1.5,
+      "bits": 8,
+      "speculative_draft": null,
+      "sweep": {
+        "accuracy_pct": 100.0,
+        "problems": 12,
+        "tokens_per_second": 53.85,
+        "peak_memory_gb": 1.779
+      },
+      "profile": {
+        "ttft_ms": 536.0,
+        "itl_ms": 22.02,
+        "generation_tps": 46.1,
+        "prompt_tokens": 379,
+        "peak_memory_gb": 2.059,
+        "arithmetic_pct": 81.2,
+        "recall_pct": 100.0,
+        "ttft_ms_by_context": {
+          "128": 213.6,
+          "256": 319.0,
+          "512": 751.7,
+          "1024": 1223.4
+        },
+        "peak_memory_gb_by_context": {
+          "128": 1.798,
+          "256": 1.893,
+          "512": 2.059,
+          "1024": 2.201
+        }
+      }
+    },
+    "1.5B-bf16": {
+      "repo": "mlx-community/Qwen2.5-1.5B-Instruct-bf16",
+      "params_b": 1.5,
+      "bits": 16,
+      "speculative_draft": null,
+      "sweep": {
+        "accuracy_pct": 100.0,
+        "problems": 12,
+        "tokens_per_second": 26.77,
+        "peak_memory_gb": 3.196
+      },
+      "profile": {
+        "ttft_ms": 508.4,
+        "itl_ms": 38.29,
+        "generation_tps": 26.5,
+        "prompt_tokens": 379,
+        "peak_memory_gb": 3.308,
+        "arithmetic_pct": 81.2,
+        "recall_pct": 100.0,
+        "ttft_ms_by_context": {
+          "128": 276.1,
+          "256": 347.5,
+          "512": 708.2,
+          "1024": 1389.1
+        },
+        "peak_memory_gb_by_context": {
+          "128": 3.211,
+          "256": 3.228,
+          "512": 3.308,
+          "1024": 3.479
+        }
+      }
+    },
+    "0.5B-4bit": {
+      "repo": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
+      "params_b": 0.5,
+      "bits": 4,
+      "speculative_draft": null,
+      "sweep": {
+        "accuracy_pct": 83.3,
+        "problems": 12,
+        "tokens_per_second": 133.55,
+        "peak_memory_gb": 0.359
+      },
+      "profile": null
+    },
+    "1.5B-4bit+spec": {
+      "repo": "mlx-community/Qwen2.5-1.5B-Instruct-4bit",
+      "params_b": 1.5,
+      "bits": 4,
+      "speculative_draft": "mlx-community/Qwen2.5-0.5B-Instruct-4bit",
+      "sweep": {
+        "accuracy_pct": 100.0,
+        "problems": 12,
+        "tokens_per_second": 55.74,
+        "peak_memory_gb": 1.291
+      },
+      "profile": null
+    }
+  }
+}

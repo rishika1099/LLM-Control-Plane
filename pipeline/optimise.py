@@ -225,6 +225,93 @@ def gate_fragmentation(sigma_mb=None, goal="footprint") -> dict:
                      "behaviour was bit-identical across seeds there", m)
 
 
+# ------------------------------------------------------------- local variant
+LOCAL = json.loads((DATA / "local_variants.json").read_text())
+
+
+def _footprint_gb(v: dict) -> float:
+    """Largest peak memory either repo measured for this variant."""
+    peaks = [v["sweep"]["peak_memory_gb"]]
+    if v["profile"]:
+        peaks += v["profile"]["peak_memory_gb_by_context"].values()
+    return max(peaks)
+
+
+def _ttft_ms(v: dict, prompt_tokens: int) -> float | None:
+    """Measured TTFT at the shortest measured prompt length that covers
+    prompt_tokens. None when this variant or this length was never measured."""
+    if not v["profile"]:
+        return None
+    by_ctx = v["profile"]["ttft_ms_by_context"]
+    covering = [int(c) for c in by_ctx if int(c) >= prompt_tokens]
+    return by_ctx[str(min(covering))] if covering else None
+
+
+def gate_local_variant(memory_gb=None, max_ttft_ms=None, prompt_tokens=None,
+                       hosted_api=False) -> dict:
+    """Which local Qwen2.5 build to run, given the memory the model may use
+    and an optional time-to-first-token limit. Every number is measured on
+    the Mac; energy was not, so it is never a factor."""
+    evidence = {"variants": LOCAL["variants"], "energy": LOCAL["energy"]}
+    if hosted_api:
+        return _decision("local_variant", "disable",
+                         "hosted API: no local build to choose", evidence)
+    if memory_gb is None:
+        return _decision("local_variant", "measure_first",
+                         "say how much memory the model may use. Measured "
+                         "peaks: " + ", ".join(
+                             f"{k} {_footprint_gb(v):.2f} GB"
+                             for k, v in LOCAL["variants"].items()), evidence)
+    # Speculative decoding has its own gate; the sweep's run is evidence there.
+    plain = {k: v for k, v in LOCAL["variants"].items()
+             if not v["speculative_draft"]}
+    rejected, fits = {}, {}
+    for k, v in plain.items():
+        need = _footprint_gb(v)
+        if need > memory_gb:
+            rejected[k] = f"needs {need:.2f} GB"
+            continue
+        if max_ttft_ms is not None:
+            t = _ttft_ms(v, prompt_tokens or 0)
+            if t is None:
+                rejected[k] = "time to first token not measured" + (
+                    f" at {prompt_tokens} tokens" if v["profile"] else "")
+                continue
+            if t > max_ttft_ms:
+                rejected[k] = f"first token after {t:.0f} ms"
+                continue
+        fits[k] = v
+    predicted = {"rejected": rejected, "energy_per_token": None}
+    if not fits:
+        limit = f"{memory_gb} GB" + (f" and {max_ttft_ms} ms to first token"
+                                     if max_ttft_ms is not None else "")
+        return _decision("local_variant", "disable",
+                         f"no local build was measured to fit {limit}; route to a "
+                         "hosted model", evidence, predicted)
+    # Most accurate on the sweep, then fastest decode.
+    best = max(fits, key=lambda k: (fits[k]["sweep"]["accuracy_pct"],
+                                    fits[k]["sweep"]["tokens_per_second"]))
+    v = fits[best]
+    reason = (f"{best}: {v['sweep']['accuracy_pct']:.0f}% on "
+              f"{v['sweep']['problems']} problems, "
+              f"{v['sweep']['tokens_per_second']:.0f} tokens/s, peak "
+              f"{_footprint_gb(v):.2f} GB")
+    if best == "1.5B-4bit":
+        reason += (". Caveat: on the profiler's 16 harder arithmetic "
+                   "questions 4-bit got one fewer right than 8-bit and bf16")
+    if v["params_b"] < 1.5:
+        reason += (". The 1.5B builds do not fit; 0.5B got 2 of 12 problems "
+                   "wrong that every 1.5B build got right, and its memory was "
+                   "measured on short prompts only")
+    if max_ttft_ms is not None:
+        reason += (f". First token in {_ttft_ms(v, prompt_tokens or 0):.0f} ms"
+                   " (one measured run)")
+    reason += ". Energy not measured"
+    predicted["variant"] = best
+    predicted["repo"] = v["repo"]
+    return _decision("local_variant", "enable", reason, evidence, predicted)
+
+
 # ------------------------------------------------------------------ KV cache
 def gate_kv_cache() -> dict:
     return _decision("kv_cache_optimisation", "external",
@@ -247,6 +334,9 @@ def evaluate_workload(profile: dict) -> dict:
                               profile.get("memory_gb", 16), hosted),
         gate_fragmentation(profile.get("alloc_sigma_mb"),
                            profile.get("memory_goal", "footprint")),
+        gate_local_variant(profile.get("memory_gb", 16),
+                           profile.get("max_ttft_ms"),
+                           profile.get("prompt_tokens"), hosted),
         gate_kv_cache(),
     ]
     summary = Counter(d["decision"] for d in decisions)

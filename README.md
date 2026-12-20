@@ -7,7 +7,7 @@ Over about 30 small experiments I measured the pieces of an LLM system
 separately: which model to pick, whether speculative decoding pays,
 how to guard against prompt injection, whether agreement across sampled
 chains means confidence, what breaks in production. This repo connects
-24 of them into one lifecycle loop, and carries their full code, results
+26 of them into one lifecycle loop, and carries their full code, results
 and git history in [`sources/`](sources):
 
 ```
@@ -50,7 +50,7 @@ python3 -m pipeline.provenance # check copied numbers against sources/
 python3 -m pipeline.dashboard  # rebuild the visual explorer
 python3 -m pipeline.common_bench        # common-model suite, mock dry run
 tools/replay_common_bench.sh   # rebuild benchmark reports from saved replies
-python3 -m unittest discover -s tests   # 87 tests
+python3 -m unittest discover -s tests   # 95 tests
 ```
 
 For a guided walkthrough with what to look at in each demo, see
@@ -95,7 +95,22 @@ evidence:
 | Shape bucketing | **enable** | exact DP; 3 buckets beat both naive extremes by 44.8% on the measured stream |
 | Attention kernel | **framework SDPA** | naive intensity asymptotes at 15.9 FLOP/byte, below the ~28.7 ridge; hand-written streaming loop was slower than naive |
 | Fragmentation bucketing | **enable past σ≈14MB, footprint only** | for OOM capacity it measured as not the fix |
+| Local build | **1.5B 4-bit** at 16 GB; **0.5B 4-bit** under 1.44 GB; **disable** (go hosted) under 0.36 GB | measured peak memory and speed of four Qwen2.5 builds on the Mac. A first-token limit can flip it: at 512 tokens 4-bit took 1,069 ms to the first token and 8-bit 752 ms, so an 800 ms limit picks 8-bit. Energy was not measured, so it never counts |
 | KV-cache optimisation | **external** | team repo, linked not absorbed |
+
+The local-build gate combines two repos measured on the Mac:
+[LLM-Inference-Profiler](sources/LLM-Inference-Profiler) (time to first
+token and memory by prompt length, for the 1.5B builds) and
+[Local-LLM-Energy-Cost-Frontier](sources/Local-LLM-Energy-Cost-Frontier)
+(accuracy, speed and memory for four builds plus speculative decoding).
+It picks the 4-bit 1.5B build that the common benchmark runs. Each footprint
+is the largest peak either repo saw. A latency limit the profiler did not
+measure (prompts over 1,024 tokens, or any 0.5B prompt) rejects that build
+instead of guessing. The two repos disagree slightly on 4-bit accuracy:
+12 of 12 in the sweep, but one question fewer than 8-bit and bf16 on the
+profiler's 16 harder arithmetic questions, so the gate says so.
+The sweep also measured speculative decoding as slower (56 against 92
+tokens/s), which agrees with the speculative-decoding gate.
 
 Hosted-API profiles disable the decoding/weights/kernel gates outright —
 0 enabled is the honest answer there.
@@ -197,7 +212,7 @@ replays recorded requests under a changed catalog with
 pathological traces with ddmin — the 8-event deadlock trace reduces to
 the 2 wait events that form the cycle.
 
-## The 24 source repos
+## The 26 source repos
 
 Each is merged unmodified under `sources/` with its git history, so every
 commit is reachable from this repo. `data/sources.json` records the exact
@@ -216,6 +231,8 @@ README. The pipeline itself does not import them.
 | Optimise | [Distilled-Model-Audit](sources/Distilled-Model-Audit) ([original](https://github.com/rishika1099/Distilled-Model-Audit)) | 16.9x smaller, but no better than training the small model from scratch. Worst-class loss was twice the headline. |
 | Optimise | [Shape-Bucketing-For-Recompilation](sources/Shape-Bucketing-For-Recompilation) ([original](https://github.com/rishika1099/Shape-Bucketing-For-Recompilation)) | Three optimal buckets beat the best naive choice by 44.8%, using a modelled 800ms compile cost. |
 | Optimise | [Attention-Kernel-Roofline-Benchmark](sources/Attention-Kernel-Roofline-Benchmark) ([original](https://github.com/rishika1099/Attention-Kernel-Roofline-Benchmark)) | At 8,192 tokens the framework kernel was 4.4x faster than the hand-written streaming loop. |
+| Optimise | [LLM-Inference-Profiler](sources/LLM-Inference-Profiler) ([original](https://github.com/rishika1099/LLM-Inference-Profiler)) | On an M4, 4-bit Qwen2.5-1.5B decoded 3x faster than bf16 but reached the first token later on 512 and 1,024 token prompts. |
+| Optimise | [Local-LLM-Energy-Cost-Frontier](sources/Local-LLM-Energy-Cost-Frontier) ([original](https://github.com/rishika1099/Local-LLM-Energy-Cost-Frontier)) | 4-bit 1.5B matched 8-bit and bf16 on 12 problems with less memory and more speed. Speculative decoding was slower. Energy was not measured. |
 | Optimise | [GPU-Memory-Fragmentation-Diagnosis](sources/GPU-Memory-Fragmentation-Diagnosis) ([original](https://github.com/rishika1099/GPU-Memory-Fragmentation-Diagnosis)) | Mixed allocation sizes doubled reserved memory. Bucketing fixed the footprint, not out-of-memory capacity. |
 | Guard | [Prompt-Injection-Defense-Benchmark](sources/Prompt-Injection-Defense-Benchmark) ([original](https://github.com/rishika1099/Prompt-Injection-Defense-Benchmark)) | Quarantining untrusted text cut injection leaks from 3 of 8 to 0 of 8 with no loss on benign tasks. |
 | Guard | [Safety-Eval-Harness](sources/Safety-Eval-Harness) ([original](https://github.com/rishika1099/Safety-Eval-Harness)) | Three hosted models refused none of 16 sensitive but legitimate prompts. |
@@ -241,12 +258,6 @@ not do anything differently with it today.
   the four Mac models on 20 December 2026: three scored 15 or 16 of 24, so
   the questions did not separate them (see
   [COMMON-BENCHMARK.md](COMMON-BENCHMARK.md)).
-- [LLM-Inference-Profiler](https://github.com/rishika1099/LLM-Inference-Profiler):
-  latency, throughput and memory across precision, batch size and context
-  length. Useful once the pipeline chooses settings for local models.
-- [Local-LLM-Energy-Cost-Frontier](https://github.com/rishika1099/Local-LLM-Energy-Cost-Frontier):
-  accuracy against cost for local models on Apple silicon, energy
-  included.
 - [Agent-Memory-Contradiction-Benchmark](https://github.com/rishika1099/Agent-Memory-Contradiction-Benchmark):
   agent memory for facts that change. Relevant once the pipeline keeps
   state between requests.
@@ -299,10 +310,10 @@ Opt-in request fields: `min_reasoning_accuracy_pct`,
 pipeline/   catalog, router, gateway, guards, confidence,
             optimise, tracing, observability, evals, ci,
             provenance, common_bench, dashboard
-sources/    the 24 original repos, unmodified, with git history
+sources/    the 26 original repos, unmodified, with git history
 dashboard/  the generated visual explorer
 data/       measured results with provenance (the evidence base)
-tests/      87 tests
+tests/      95 tests
 *_demo.py   one runnable demo per stage
 tools/      Mac model server, benchmark replay
 reports/    CI baseline + generated reports

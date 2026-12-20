@@ -1,5 +1,5 @@
 {
-  "_about": "The 24 repos merged into sources/ with full git history. commit is the source HEAD at merge time.",
+  "_about": "The 26 repos merged into sources/ with full git history. commit is the source HEAD at merge time.",
   "repos": [
     {
       "repo": "Real-Cross-Model-Benchmark",
@@ -131,6 +131,30 @@
       "url": "https://github.com/rishika1099/GPU-Memory-Fragmentation-Diagnosis",
       "results": "results/frag.json",
       "finding": "Mixed allocation sizes doubled reserved memory. Bucketing fixed the footprint, not out-of-memory capacity.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "LLM-Inference-Profiler",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "aba65d5703184b2dd09dce93be7ad527948feaff",
+      "url": "https://github.com/rishika1099/LLM-Inference-Profiler",
+      "results": "results/results.json",
+      "finding": "On an M4, 4-bit Qwen2.5-1.5B decoded 3x faster than bf16 but reached the first token later on 512 and 1,024 token prompts.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Local-LLM-Energy-Cost-Frontier",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "913096eb9e0d1690fcebeeef364254e2df6256ee",
+      "url": "https://github.com/rishika1099/Local-LLM-Energy-Cost-Frontier",
+      "results": "results/sweep.json",
+      "finding": "4-bit 1.5B matched 8-bit and bf16 on 12 problems with less memory and more speed. Speculative decoding was slower. Energy was not measured.",
       "used_by": [
         "pipeline/optimise.py"
       ]
