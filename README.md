@@ -7,7 +7,7 @@ Over about 30 small experiments I measured the pieces of an LLM system
 separately: which model to pick, whether speculative decoding pays,
 how to guard against prompt injection, whether agreement across sampled
 chains means confidence, what breaks in production. This repo connects
-22 of them into one lifecycle loop, and carries their full code, results
+24 of them into one lifecycle loop, and carries their full code, results
 and git history in [`sources/`](sources):
 
 ```
@@ -50,7 +50,7 @@ python3 -m pipeline.provenance # check copied numbers against sources/
 python3 -m pipeline.dashboard  # rebuild the visual explorer
 python3 -m pipeline.common_bench        # common-model suite, mock dry run
 tools/replay_common_bench.sh   # rebuild benchmark reports from saved replies
-python3 -m unittest discover -s tests   # 74 tests
+python3 -m unittest discover -s tests   # 87 tests
 ```
 
 For a guided walkthrough with what to look at in each demo, see
@@ -68,6 +68,18 @@ gemini-2.5-flash have no measured price, gemini no measured latency, and
 gpt-4o-mini's 68.8% comes from a different mixed-task eval, so it is
 labelled non-comparable to the reasoning scores. The CI gate flags the
 benchmark's age (125 days at last check, gate at 180).
+
+Token counts come from [`pipeline/tokens.py`](pipeline/tokens.py), not
+from characters divided by 4.
+[Tokenizer-Cost-Across-Languages](https://github.com/rishika1099/Tokenizer-Cost-Across-Languages)
+measured 377 translations of one document: Ethiopic and Lao fit about half
+a character in a token, so the old rule undercounted them 7 times. Each
+script is counted at its measured rate. Latin text keeps the 4-character
+rule, because the script does not say which language it is. A 20,000
+character Ethiopic prompt is about 37,500 tokens, past the measured 16k
+context range, and `context_policy: strict` now rejects it; the old rule
+called it 5,000. These are OpenAI o200k rates; other tokenizers were not
+measured.
 
 ### 2. Optimise — decision gates, not a conveyor belt
 [`pipeline/optimise.py`](pipeline/optimise.py) returns
@@ -146,6 +158,15 @@ beyond the measured 16k-token needle range
 ([LLM-Long-Context-Stress-Tests](https://github.com/rishika1099/LLM-Long-Context-Stress-Tests))
 advises retrieval instead of extrapolating.
 
+When the sampled answers to a short open question scatter, the question
+may be vague rather than hard
+([Underspecified-Question-Detector](https://github.com/rishika1099/Underspecified-Question-Detector):
+answer entropy separated 15 vague from 15 clear questions at AUC 0.90).
+Responses with `sample_answers` carry a `clarify` field that suggests
+asking the user what they meant. It is advice only, for `chat` tasks only:
+the cutoff was chosen on the same 30 questions, and on a maths task
+disagreement more likely means the question is hard.
+
 ### 6. Prove it — one CI gate
 `python3 -m pipeline.ci` runs 12 suites, compares metrics against
 `reports/baseline.json` (tolerance in `ci_config.json`), and writes
@@ -176,7 +197,7 @@ replays recorded requests under a changed catalog with
 pathological traces with ddmin — the 8-event deadlock trace reduces to
 the 2 wait events that form the cycle.
 
-## The 22 source repos
+## The 24 source repos
 
 Each is merged unmodified under `sources/` with its git history, so every
 commit is reachable from this repo. `data/sources.json` records the exact
@@ -188,6 +209,7 @@ README. The pipeline itself does not import them.
 | Choose and serve | [Real-Cross-Model-Benchmark](sources/Real-Cross-Model-Benchmark) ([original](https://github.com/rishika1099/Real-Cross-Model-Benchmark)) | Three of four models scored 100% on reasoning, so quality did not separate them. Latency did: 1.7s to 3.4s. |
 | Choose and serve | [LLM-Model-Router-Benchmark](sources/LLM-Model-Router-Benchmark) ([original](https://github.com/rishika1099/LLM-Model-Router-Benchmark)) | Routing cut cost 46.6% against always using the strong model, for 6.2 points of accuracy. |
 | Choose and serve | [LLM-Gateway](sources/LLM-Gateway) ([original](https://github.com/rishika1099/LLM-Gateway)) | 60 live requests with a brownout injected: 5 retries, 0 errors reached the caller. |
+| Choose and serve | [Tokenizer-Cost-Across-Languages](sources/Tokenizer-Cost-Across-Languages) ([original](https://github.com/rishika1099/Tokenizer-Cost-Across-Languages)) | The same document took 18x as many tokens in some languages as in English. Ethiopic and Lao fit about half a character in a token. |
 | Optimise | [Speculative-Decoding-Bench](sources/Speculative-Decoding-Bench) ([original](https://github.com/rishika1099/Speculative-Decoding-Bench)) | Slower on 3 of 4 tasks. The draft model was not cheap enough to pay for itself. |
 | Optimise | [Chain-Of-Thought-Early-Exit](sources/Chain-Of-Thought-Early-Exit) ([original](https://github.com/rishika1099/Chain-Of-Thought-Early-Exit)) | Stopping early saved 0% of tokens and lost 16.6 accuracy points at 1.5B. |
 | Optimise | [Mixed-Precision-Layer-Search](sources/Mixed-Precision-Layer-Search) ([original](https://github.com/rishika1099/Mixed-Precision-Layer-Search)) | Per-layer bit search was 17.1% smaller than uniform at matched accuracy, on an MLP. |
@@ -203,10 +225,38 @@ README. The pipeline itself does not import them.
 | Confidence and budget | [LLM-Self-Consistency-Calibration](sources/LLM-Self-Consistency-Calibration) ([original](https://github.com/rishika1099/LLM-Self-Consistency-Calibration)) | When all 5 samples agreed, gpt-4o-mini was right 33.3% of the time (n=3) and grok-4.3 100% (n=10). |
 | Confidence and budget | [Agent-Cost-Vs-Accuracy-Frontier](sources/Agent-Cost-Vs-Accuracy-Frontier) ([original](https://github.com/rishika1099/Agent-Cost-Vs-Accuracy-Frontier)) | Plan-execute reached 68.75% for 349 tokens. Self-consistency needed 1,107 for 81.25%. |
 | Confidence and budget | [LLM-Long-Context-Stress-Tests](sources/LLM-Long-Context-Stress-Tests) ([original](https://github.com/rishika1099/LLM-Long-Context-Stress-Tests)) | Needle retrieval was perfect at every depth up to 16k tokens. Beyond that is unmeasured. |
+| Confidence and budget | [Underspecified-Question-Detector](sources/Underspecified-Question-Detector) ([original](https://github.com/rishika1099/Underspecified-Question-Detector)) | When sampled answers scattered, the question was often vague. Answer entropy separated 15 vague from 15 clear questions at AUC 0.90. |
 | Prove and observe | [AI-Intent-Router-Eval-Kit](sources/AI-Intent-Router-Eval-Kit) ([original](https://github.com/rishika1099/AI-Intent-Router-Eval-Kit)) | A tf-idf router hit 92% in scope but wrongly accepted 43% of out-of-scope requests. |
 | Prove and observe | [LLM-Failure-Minimizer](sources/LLM-Failure-Minimizer) ([original](https://github.com/rishika1099/LLM-Failure-Minimizer)) | Shrank a 14-segment failing prompt to the 1 segment that caused it, on all three models. |
 | Prove and observe | [Agent-Behavior-Replay-Diff](sources/Agent-Behavior-Replay-Diff) ([original](https://github.com/rishika1099/Agent-Behavior-Replay-Diff)) | Tells a harmless path change from a real regression, and replayed a live model identically 5 of 5 times. |
 | Prove and observe | [Agent-Deadlock-Detector](sources/Agent-Deadlock-Detector) ([original](https://github.com/rishika1099/Agent-Deadlock-Detector)) | Four detectors named all four faults and stayed silent on the healthy run. Scenarios are scripted. |
+
+## Related projects
+
+Related work that is linked rather than merged, because the pipeline would
+not do anything differently with it today.
+
+- [LLM-Reasoning-Regression-Tests](https://github.com/rishika1099/LLM-Reasoning-Regression-Tests):
+  24 questions on logic, dates, instructions and trick questions. Tried on
+  the four Mac models on 20 December 2026: three scored 15 or 16 of 24, so
+  the questions did not separate them (see
+  [COMMON-BENCHMARK.md](COMMON-BENCHMARK.md)).
+- [LLM-Inference-Profiler](https://github.com/rishika1099/LLM-Inference-Profiler):
+  latency, throughput and memory across precision, batch size and context
+  length. Useful once the pipeline chooses settings for local models.
+- [Local-LLM-Energy-Cost-Frontier](https://github.com/rishika1099/Local-LLM-Energy-Cost-Frontier):
+  accuracy against cost for local models on Apple silicon, energy
+  included.
+- [Agent-Memory-Contradiction-Benchmark](https://github.com/rishika1099/Agent-Memory-Contradiction-Benchmark):
+  agent memory for facts that change. Relevant once the pipeline keeps
+  state between requests.
+- [KV-Cache-Optimization](https://github.com/rishika1099/KV-Cache-Optimization)
+  (team project): KV-cache quantization, sparse selection and eviction on
+  Llama-2-7B.
+- [Secure-Context](https://github.com/Chaitya0623/secure-context) (team
+  project): privacy-preserving context for LLMs.
+- [Gauntlet](https://github.com/shreyashetty2/gauntlet) (team project): an
+  agent that red-teams other agents.
 
 ## Real vs simulated
 
@@ -249,10 +299,10 @@ Opt-in request fields: `min_reasoning_accuracy_pct`,
 pipeline/   catalog, router, gateway, guards, confidence,
             optimise, tracing, observability, evals, ci,
             provenance, common_bench, dashboard
-sources/    the 22 original repos, unmodified, with git history
+sources/    the 24 original repos, unmodified, with git history
 dashboard/  the generated visual explorer
 data/       measured results with provenance (the evidence base)
-tests/      74 tests
+tests/      87 tests
 *_demo.py   one runnable demo per stage
 tools/      Mac model server, benchmark replay
 reports/    CI baseline + generated reports
@@ -266,7 +316,5 @@ reports/    CI baseline + generated reports
    The hard questions need replacing first: three models score 100%.
 2. Real provider backend behind the same interface; thicker calibration
    buckets (more problems) so stage-5 decisions rest on more than n=3–6.
-3. Fold in the remaining measured pieces that fit the loop
-   (underspecified-question detection before routing, agent-memory
-   contradiction handling in stage 4) — as gates with evidence, same as
-   everything else here.
+3. Fold in agent-memory contradiction handling if the pipeline starts
+   keeping state between requests, as a gate with evidence like the rest.

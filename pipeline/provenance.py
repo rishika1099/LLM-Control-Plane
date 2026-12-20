@@ -1,6 +1,6 @@
 """Provenance: prove every number in data/ against the repo it came from.
 
-The measured values the gates rely on were copied by hand from 22 repos.
+The measured values the gates rely on were copied by hand from 24 repos.
 Those repos now live in sources/, so the copy can be checked instead of
 trusted. Each CHECK names a value in data/, the file in sources/ it came
 from, and how to derive it. A drift in either side fails CI.
@@ -22,7 +22,7 @@ def _load(path: str):
 
 
 def index() -> list[dict]:
-    """The 22 merged repos: stage, commit, finding, and who uses them."""
+    """The 24 merged repos: stage, commit, finding, and who uses them."""
     return _load("data/sources.json")["repos"]
 
 
@@ -89,6 +89,31 @@ def verify() -> list[dict]:
         lc["needle_accuracy_pct_all_models_all_depths"], min(cells))
     add("longest context measured", repo, lc["max_measured_tokens"],
         max(src["lengths"]))
+
+    repo = "Underspecified-Question-Detector"
+    src, amb = _results(repo), conf["ambiguity"]
+    add("ambiguity AUC", repo, amb["auc"], src["detection"]["auc"])
+    add("entropy cutoff", repo, amb["entropy_threshold"],
+        src["detection"]["threshold"])
+    add("cutoff accuracy", repo, amb["accuracy_pct"],
+        100 * src["detection"]["accuracy"], tol=0.05)
+    add("questions", repo, [amb["questions"], amb["ambiguous_questions"]],
+        [src["n_questions"], src["n_ambiguous"]])
+
+    repo = "Tokenizer-Cost-Across-Languages"
+    src, tok = _results(repo), _load("data/tokenizer_results.json")
+    enc = src["latest"]
+    add("encoding", repo, tok["encoding"], enc)
+    for script, v in tok["scripts"].items():
+        rates = sorted(lang["chars_per_token"][enc]
+                       for lang in src["languages"].values()
+                       if lang["script"] == script)
+        mid = len(rates) // 2
+        median = rates[mid] if len(rates) % 2 else \
+            (rates[mid - 1] + rates[mid]) / 2
+        add(f"{script} characters per token", repo,
+            [v["chars_per_token"], v["languages"]],
+            [round(median, 3), len(rates)])
 
     repo = "Speculative-Decoding-Bench"
     src, o = _results(repo), opt["speculative_decoding"]

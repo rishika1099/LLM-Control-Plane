@@ -1,6 +1,6 @@
 """Common-model benchmark: one task suite, one schema, every stage.
 
-The 22 source repos measured different models on different tasks, so
+The source repos measured different models on different tasks, so
 their numbers cannot be compared across stages. This harness fixes that:
 the same deterministic task suite runs against every model in the common
 set, and results land in one schema that feeds the catalog (stage 1),

@@ -540,6 +540,23 @@ def suite_confidence_budget() -> SuiteResult:
     code3, r3 = gw.handle_chat(
         {"prompt": "long", "context_tokens": 64000,
          "context_policy": "strict"}, api_key="demo-key")
+    # 20,000 Ethiopic characters: 5,000 tokens by the old 4-characters
+    # rule, about 37,500 by the measured rate, so beyond the 16k range.
+    ethiopic = "\u1230\u120b\u121d " * 5000
+    code4, r4 = gw.handle_chat(
+        {"prompt": ethiopic, "context_policy": "strict"}, api_key="demo-key")
+    code5, _ = gw.handle_chat(
+        {"prompt": "a" * 19999 + ".", "context_policy": "strict"},
+        api_key="demo-key")
+    vague = ["Paris", "Lyon", "Paris", "Nice", "Paris"]
+    code6, r6 = gw.handle_chat(
+        {"prompt": "What is the capital?", "task": "chat",
+         "sample_answers": vague, "confidence_threshold_pct": 80},
+        api_key="demo-key")
+    code7, r7 = gw.handle_chat(
+        {"prompt": "hard arithmetic", "task": "reasoning",
+         "sample_answers": [42, 41, 42, 40, 42],
+         "confidence_threshold_pct": 80}, api_key="demo-key")
     r = SuiteResult("confidence_budget", "real", {
         "mini_unanimous_calibrated_pct":
             mini_unanimous["calibrated_accuracy_pct"],
@@ -571,6 +588,13 @@ def suite_confidence_budget() -> SuiteResult:
         Check("context_beyond_measured_rejected_strict", code3 == 422
               and not context_budget(64000)["within_measured_range"]
               and context_budget(8000)["within_measured_range"]),
+        Check("non_latin_prompt_counted_by_script",
+              code4 == 422 and len(ethiopic) // 4 <= 16000
+              and r4["context_advice"]["estimated_tokens"] > 16000
+              and code5 == 200, r4.get("error", "")),
+        Check("vague_chat_question_gets_clarify_advice",
+              code6 == 200 and r6["clarify"]["suggest"]
+              and code7 == 200 and not r7["clarify"]["suggest"]),
     ]
     return r
 
@@ -634,8 +658,10 @@ def suite_provenance() -> SuiteResult:
         "source_repos": len(repos), "values_checked": len(checks),
         "values_matching": len(checks) - len(drifted)})
     r.checks = [
-        Check("all_22_source_repos_present",
-              len(repos) == 22 and not missing, f"missing: {missing}"),
+        Check("every_source_repo_indexed",
+              sorted(r["repo"] for r in repos) == sorted(
+                  p.name for p in provenance.SOURCES.iterdir() if p.is_dir())
+              and not missing, f"missing: {missing}"),
         Check("copied_values_match_source", not drifted, "; ".join(drifted)),
         Check("every_repo_names_its_consumer",
               all(all((provenance.ROOT / f).exists() for f in x["used_by"])

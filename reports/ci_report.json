@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T19:57:35+00:00",
+  "generated_at": "2026-12-20T20:06:31+00:00",
   "passed": true,
   "regressions_vs_baseline": [],
   "suites": [
@@ -8,13 +8,13 @@
       "subject": "real",
       "passed": true,
       "metrics": {
-        "source_repos": 22,
-        "values_checked": 65,
-        "values_matching": 65
+        "source_repos": 24,
+        "values_checked": 92,
+        "values_matching": 92
       },
       "checks": [
         {
-          "name": "all_22_source_repos_present",
+          "name": "every_source_repo_indexed",
           "passed": true,
           "detail": "missing: []"
         },
@@ -382,7 +382,7 @@
         "grok_unanimous_calibrated_pct": 100.0,
         "plan_execute_tokens": 348.8,
         "escalations": 1,
-        "budget_rejections": 2
+        "budget_rejections": 3
       },
       "checks": [
         {
@@ -427,6 +427,16 @@
         },
         {
           "name": "context_beyond_measured_rejected_strict",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "non_latin_prompt_counted_by_script",
+          "passed": true,
+          "detail": "context beyond the measured range"
+        },
+        {
+          "name": "vague_chat_question_gets_clarify_advice",
           "passed": true,
           "detail": ""
         }

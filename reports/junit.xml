@@ -1,6 +1,6 @@
-<testsuites tests="58" failures="0">
+<testsuites tests="60" failures="0">
   <testsuite name="provenance" tests="3">
-    <testcase classname="provenance" name="all_22_source_repos_present">
+    <testcase classname="provenance" name="every_source_repo_indexed">
     </testcase>
     <testcase classname="provenance" name="copied_values_match_source">
     </testcase>
@@ -103,7 +103,7 @@
     <testcase classname="guards" name="benign_lookalike_allowed">
     </testcase>
   </testsuite>
-  <testsuite name="confidence_budget" tests="9">
+  <testsuite name="confidence_budget" tests="11">
     <testcase classname="confidence_budget" name="unanimous_mini_not_confident">
     </testcase>
     <testcase classname="confidence_budget" name="unanimous_grok_answers">
@@ -121,6 +121,10 @@
     <testcase classname="confidence_budget" name="gateway_rejects_infeasible_budget">
     </testcase>
     <testcase classname="confidence_budget" name="context_beyond_measured_rejected_strict">
+    </testcase>
+    <testcase classname="confidence_budget" name="non_latin_prompt_counted_by_script">
+    </testcase>
+    <testcase classname="confidence_budget" name="vague_chat_question_gets_clarify_advice">
     </testcase>
   </testsuite>
   <testsuite name="optimise_gates" tests="7">

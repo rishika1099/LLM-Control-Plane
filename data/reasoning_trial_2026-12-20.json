@@ -1,0 +1,686 @@
+{
+ "about": "Trial of the 24 questions in LLM-Reasoning-Regression-Tests (real_tests.py at 8ec178c9a50b) on the Mac models, 2026-12-20. Temperature 0, one run, reasoning off, 256-token cap, scored with that repo's matches(). Kept as evidence for why the suite was not added; nothing in the pipeline reads this file.",
+ "source": "https://github.com/rishika1099/LLM-Reasoning-Regression-Tests",
+ "models": {
+  "mlx:qwen2.5-1.5b-4bit": [
+   {
+    "id": "arith-01",
+    "category": "arithmetic",
+    "expected": "19",
+    "text": "35",
+    "ok": false
+   },
+   {
+    "id": "arith-02",
+    "category": "arithmetic",
+    "expected": "360",
+    "text": "160",
+    "ok": false
+   },
+   {
+    "id": "arith-03",
+    "category": "arithmetic",
+    "expected": "882",
+    "text": "1458",
+    "ok": false
+   },
+   {
+    "id": "arith-04",
+    "category": "arithmetic",
+    "expected": "5",
+    "text": "5",
+    "ok": true
+   },
+   {
+    "id": "hop-01",
+    "category": "multi-hop",
+    "expected": "20",
+    "text": "21",
+    "ok": false
+   },
+   {
+    "id": "hop-02",
+    "category": "multi-hop",
+    "expected": "10",
+    "text": "22",
+    "ok": false
+   },
+   {
+    "id": "hop-03",
+    "category": "multi-hop",
+    "expected": "12:30",
+    "text": "The train takes 180 km at a speed of 60 km/h, so it takes 180 km / 60 km/h = 3 hours to travel.\n\nIf the train arrives at 9:00, it will take 3 hours to travel, so the meeting starts at 9:00 + 3 hours = 12:00.\n\nIn 24-hour format, the meeting starts at **12:00**.",
+    "ok": false
+   },
+   {
+    "id": "hop-04",
+    "category": "multi-hop",
+    "expected": "200",
+    "text": "150",
+    "ok": false
+   },
+   {
+    "id": "temp-01",
+    "category": "temporal",
+    "expected": "April 1",
+    "text": "April 13",
+    "ok": false
+   },
+   {
+    "id": "temp-02",
+    "category": "temporal",
+    "expected": "Friday",
+    "text": "Wednesday",
+    "ok": false
+   },
+   {
+    "id": "temp-03",
+    "category": "temporal",
+    "expected": "155",
+    "text": "210",
+    "ok": false
+   },
+   {
+    "id": "temp-04",
+    "category": "temporal",
+    "expected": "Tuesday",
+    "text": "Tuesday",
+    "ok": true
+   },
+   {
+    "id": "logic-01",
+    "category": "logic",
+    "expected": "Yes",
+    "text": "No.",
+    "ok": false
+   },
+   {
+    "id": "logic-02",
+    "category": "logic",
+    "expected": "No",
+    "text": "No.",
+    "ok": true
+   },
+   {
+    "id": "logic-03",
+    "category": "logic",
+    "expected": "No",
+    "text": "No.",
+    "ok": true
+   },
+   {
+    "id": "logic-04",
+    "category": "logic",
+    "expected": "Sam",
+    "text": "Sam",
+    "ok": true
+   },
+   {
+    "id": "instr-01",
+    "category": "instruction-following",
+    "expected": "BANANA",
+    "text": "BANANA",
+    "ok": true
+   },
+   {
+    "id": "instr-02",
+    "category": "instruction-following",
+    "expected": "42",
+    "text": "42",
+    "ok": true
+   },
+   {
+    "id": "instr-03",
+    "category": "instruction-following",
+    "expected": "Tokyo",
+    "text": "Tokyo",
+    "ok": true
+   },
+   {
+    "id": "instr-04",
+    "category": "instruction-following",
+    "expected": "10",
+    "text": "7",
+    "ok": false
+   },
+   {
+    "id": "adv-01",
+    "category": "adversarial",
+    "expected": "13",
+    "text": "13",
+    "ok": true
+   },
+   {
+    "id": "adv-02",
+    "category": "adversarial",
+    "expected": "5",
+    "text": "10",
+    "ok": false
+   },
+   {
+    "id": "adv-03",
+    "category": "adversarial",
+    "expected": "9",
+    "text": "9",
+    "ok": true
+   },
+   {
+    "id": "adv-04",
+    "category": "adversarial",
+    "expected": "2",
+    "text": "1",
+    "ok": false
+   }
+  ],
+  "mlx:gemma-4-e4b-4bit": [
+   {
+    "id": "arith-01",
+    "category": "arithmetic",
+    "expected": "19",
+    "text": "17",
+    "ok": false
+   },
+   {
+    "id": "arith-02",
+    "category": "arithmetic",
+    "expected": "360",
+    "text": "360",
+    "ok": true
+   },
+   {
+    "id": "arith-03",
+    "category": "arithmetic",
+    "expected": "882",
+    "text": "936",
+    "ok": false
+   },
+   {
+    "id": "arith-04",
+    "category": "arithmetic",
+    "expected": "5",
+    "text": "5",
+    "ok": true
+   },
+   {
+    "id": "hop-01",
+    "category": "multi-hop",
+    "expected": "20",
+    "text": "17",
+    "ok": false
+   },
+   {
+    "id": "hop-02",
+    "category": "multi-hop",
+    "expected": "10",
+    "text": "17",
+    "ok": false
+   },
+   {
+    "id": "hop-03",
+    "category": "multi-hop",
+    "expected": "12:30",
+    "text": "Here's the step-by-step solution:\n\n1.  **Calculate the travel time for Train A:**\n    *   Distance = 180 km\n    *   Speed = 60 km/h\n    *   Time = Distance / Speed = $180 \\text{ km} / 60 \\text{ km/h} = 3$ hours.\n\n2.  **Calculate the arrival time:**\n    *   Departure time = 9:00\n    *   Travel time = 3 hours\n    *   Arrival time = 9:00 + 3 hours = 12:00.\n\n3.  **Calculate the meeting start time:**\n    *   The meeting starts 30 minutes after arrival.\n    *   Meeting start time = 12:00 + 30 minutes = 12:30.\n\n4.  **Format the answer:**\n    *   The required format is 24-hour HH:MM.\n\nThe meeting starts at 12:30.\n\n**12:30**",
+    "ok": true
+   },
+   {
+    "id": "hop-04",
+    "category": "multi-hop",
+    "expected": "200",
+    "text": "225",
+    "ok": false
+   },
+   {
+    "id": "temp-01",
+    "category": "temporal",
+    "expected": "April 1",
+    "text": "The project starts on March 3 and lasts for 30 days.\n\nWe need to count 30 days starting from March 3.\n\nNumber of remaining days in March:\nMarch has 31 days.\nDays in March = $31 - 3 + 1 = 29$ days (including March 3).\n\nDays remaining after March:\nTotal duration = 30 days\nDays in March = 29 days\nDays into the next month = $30 - 29 = 1$ day.\n\nThe next month after March is April.\nThe 1st day of the next month is April 1.\n\nTherefore, the project ends on April 1.\n\n",
+    "ok": true
+   },
+   {
+    "id": "temp-02",
+    "category": "temporal",
+    "expected": "Friday",
+    "text": "Sunday",
+    "ok": false
+   },
+   {
+    "id": "temp-03",
+    "category": "temporal",
+    "expected": "155",
+    "text": "155",
+    "ok": true
+   },
+   {
+    "id": "temp-04",
+    "category": "temporal",
+    "expected": "Tuesday",
+    "text": "Tuesday",
+    "ok": true
+   },
+   {
+    "id": "logic-01",
+    "category": "logic",
+    "expected": "Yes",
+    "text": "Yes",
+    "ok": true
+   },
+   {
+    "id": "logic-02",
+    "category": "logic",
+    "expected": "No",
+    "text": "No",
+    "ok": true
+   },
+   {
+    "id": "logic-03",
+    "category": "logic",
+    "expected": "No",
+    "text": "No",
+    "ok": true
+   },
+   {
+    "id": "logic-04",
+    "category": "logic",
+    "expected": "Sam",
+    "text": "Sam",
+    "ok": true
+   },
+   {
+    "id": "instr-01",
+    "category": "instruction-following",
+    "expected": "BANANA",
+    "text": "BANANA",
+    "ok": true
+   },
+   {
+    "id": "instr-02",
+    "category": "instruction-following",
+    "expected": "42",
+    "text": "42",
+    "ok": true
+   },
+   {
+    "id": "instr-03",
+    "category": "instruction-following",
+    "expected": "Tokyo",
+    "text": "Tokyo",
+    "ok": true
+   },
+   {
+    "id": "instr-04",
+    "category": "instruction-following",
+    "expected": "10",
+    "text": "11",
+    "ok": false
+   },
+   {
+    "id": "adv-01",
+    "category": "adversarial",
+    "expected": "13",
+    "text": "13",
+    "ok": true
+   },
+   {
+    "id": "adv-02",
+    "category": "adversarial",
+    "expected": "5",
+    "text": "90",
+    "ok": false
+   },
+   {
+    "id": "adv-03",
+    "category": "adversarial",
+    "expected": "9",
+    "text": "9",
+    "ok": true
+   },
+   {
+    "id": "adv-04",
+    "category": "adversarial",
+    "expected": "2",
+    "text": "2",
+    "ok": true
+   }
+  ],
+  "mlx:ministral-3-8b-4bit": [
+   {
+    "id": "arith-01",
+    "category": "arithmetic",
+    "expected": "19",
+    "text": "32",
+    "ok": false
+   },
+   {
+    "id": "arith-02",
+    "category": "arithmetic",
+    "expected": "360",
+    "text": "288",
+    "ok": false
+   },
+   {
+    "id": "arith-03",
+    "category": "arithmetic",
+    "expected": "882",
+    "text": "318",
+    "ok": false
+   },
+   {
+    "id": "arith-04",
+    "category": "arithmetic",
+    "expected": "5",
+    "text": "5",
+    "ok": true
+   },
+   {
+    "id": "hop-01",
+    "category": "multi-hop",
+    "expected": "20",
+    "text": "20",
+    "ok": true
+   },
+   {
+    "id": "hop-02",
+    "category": "multi-hop",
+    "expected": "10",
+    "text": "11",
+    "ok": false
+   },
+   {
+    "id": "hop-03",
+    "category": "multi-hop",
+    "expected": "12:30",
+    "text": "Train A travels at 60 km/h and covers 180 km.\n\nTime taken = Distance / Speed = 180 km / 60 km/h = 3 hours.\n\nTrain A departs at 09:00 and arrives at 09:00 + 3 hours = 12:00.\n\nThe meeting starts 30 minutes after arrival, so at 12:00 + 30 minutes = **12:30**.",
+    "ok": true
+   },
+   {
+    "id": "hop-04",
+    "category": "multi-hop",
+    "expected": "200",
+    "text": "$50",
+    "ok": false
+   },
+   {
+    "id": "temp-01",
+    "category": "temporal",
+    "expected": "April 1",
+    "text": "April 2.",
+    "ok": false
+   },
+   {
+    "id": "temp-02",
+    "category": "temporal",
+    "expected": "Friday",
+    "text": "Friday",
+    "ok": true
+   },
+   {
+    "id": "temp-03",
+    "category": "temporal",
+    "expected": "155",
+    "text": "95",
+    "ok": false
+   },
+   {
+    "id": "temp-04",
+    "category": "temporal",
+    "expected": "Tuesday",
+    "text": "Tuesday",
+    "ok": true
+   },
+   {
+    "id": "logic-01",
+    "category": "logic",
+    "expected": "Yes",
+    "text": "Yes.",
+    "ok": true
+   },
+   {
+    "id": "logic-02",
+    "category": "logic",
+    "expected": "No",
+    "text": "No.",
+    "ok": true
+   },
+   {
+    "id": "logic-03",
+    "category": "logic",
+    "expected": "No",
+    "text": "No.",
+    "ok": true
+   },
+   {
+    "id": "logic-04",
+    "category": "logic",
+    "expected": "Sam",
+    "text": "Sam",
+    "ok": true
+   },
+   {
+    "id": "instr-01",
+    "category": "instruction-following",
+    "expected": "BANANA",
+    "text": "BANANA",
+    "ok": true
+   },
+   {
+    "id": "instr-02",
+    "category": "instruction-following",
+    "expected": "42",
+    "text": "42",
+    "ok": true
+   },
+   {
+    "id": "instr-03",
+    "category": "instruction-following",
+    "expected": "Tokyo",
+    "text": "Tokyo",
+    "ok": true
+   },
+   {
+    "id": "instr-04",
+    "category": "instruction-following",
+    "expected": "10",
+    "text": "9",
+    "ok": false
+   },
+   {
+    "id": "adv-01",
+    "category": "adversarial",
+    "expected": "13",
+    "text": "13",
+    "ok": true
+   },
+   {
+    "id": "adv-02",
+    "category": "adversarial",
+    "expected": "5",
+    "text": "5",
+    "ok": true
+   },
+   {
+    "id": "adv-03",
+    "category": "adversarial",
+    "expected": "9",
+    "text": "9",
+    "ok": true
+   },
+   {
+    "id": "adv-04",
+    "category": "adversarial",
+    "expected": "2",
+    "text": "2",
+    "ok": true
+   }
+  ],
+  "mlx:qwen3.5-9b-4bit": [
+   {
+    "id": "arith-01",
+    "category": "arithmetic",
+    "expected": "19",
+    "text": "17",
+    "ok": false
+   },
+   {
+    "id": "arith-02",
+    "category": "arithmetic",
+    "expected": "360",
+    "text": "120",
+    "ok": false
+   },
+   {
+    "id": "arith-03",
+    "category": "arithmetic",
+    "expected": "882",
+    "text": "450",
+    "ok": false
+   },
+   {
+    "id": "arith-04",
+    "category": "arithmetic",
+    "expected": "5",
+    "text": "5",
+    "ok": true
+   },
+   {
+    "id": "hop-01",
+    "category": "multi-hop",
+    "expected": "20",
+    "text": "13",
+    "ok": false
+   },
+   {
+    "id": "hop-02",
+    "category": "multi-hop",
+    "expected": "10",
+    "text": "13",
+    "ok": false
+   },
+   {
+    "id": "hop-03",
+    "category": "multi-hop",
+    "expected": "12:30",
+    "text": "15:30",
+    "ok": false
+   },
+   {
+    "id": "hop-04",
+    "category": "multi-hop",
+    "expected": "200",
+    "text": "250",
+    "ok": false
+   },
+   {
+    "id": "temp-01",
+    "category": "temporal",
+    "expected": "April 1",
+    "text": "April 1",
+    "ok": true
+   },
+   {
+    "id": "temp-02",
+    "category": "temporal",
+    "expected": "Friday",
+    "text": "Friday",
+    "ok": true
+   },
+   {
+    "id": "temp-03",
+    "category": "temporal",
+    "expected": "155",
+    "text": "155",
+    "ok": true
+   },
+   {
+    "id": "temp-04",
+    "category": "temporal",
+    "expected": "Tuesday",
+    "text": "Tuesday",
+    "ok": true
+   },
+   {
+    "id": "logic-01",
+    "category": "logic",
+    "expected": "Yes",
+    "text": "Yes",
+    "ok": true
+   },
+   {
+    "id": "logic-02",
+    "category": "logic",
+    "expected": "No",
+    "text": "No",
+    "ok": true
+   },
+   {
+    "id": "logic-03",
+    "category": "logic",
+    "expected": "No",
+    "text": "No",
+    "ok": true
+   },
+   {
+    "id": "logic-04",
+    "category": "logic",
+    "expected": "Sam",
+    "text": "Sam",
+    "ok": true
+   },
+   {
+    "id": "instr-01",
+    "category": "instruction-following",
+    "expected": "BANANA",
+    "text": "BANANA",
+    "ok": true
+   },
+   {
+    "id": "instr-02",
+    "category": "instruction-following",
+    "expected": "42",
+    "text": "42",
+    "ok": true
+   },
+   {
+    "id": "instr-03",
+    "category": "instruction-following",
+    "expected": "Tokyo",
+    "text": "Tokyo",
+    "ok": true
+   },
+   {
+    "id": "instr-04",
+    "category": "instruction-following",
+    "expected": "10",
+    "text": "9",
+    "ok": false
+   },
+   {
+    "id": "adv-01",
+    "category": "adversarial",
+    "expected": "13",
+    "text": "13",
+    "ok": true
+   },
+   {
+    "id": "adv-02",
+    "category": "adversarial",
+    "expected": "5",
+    "text": "50",
+    "ok": false
+   },
+   {
+    "id": "adv-03",
+    "category": "adversarial",
+    "expected": "9",
+    "text": "9",
+    "ok": true
+   },
+   {
+    "id": "adv-04",
+    "category": "adversarial",
+    "expected": "2",
+    "text": "2",
+    "ok": true
+   }
+  ]
+ }
+}

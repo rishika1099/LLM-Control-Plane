@@ -1,5 +1,5 @@
 {
-  "_about": "The 22 repos merged into sources/ with full git history. commit is the source HEAD at merge time.",
+  "_about": "The 24 repos merged into sources/ with full git history. commit is the source HEAD at merge time.",
   "repos": [
     {
       "repo": "Real-Cross-Model-Benchmark",
@@ -35,6 +35,19 @@
       "results": "results/results.json",
       "finding": "60 live requests with a brownout injected: 5 retries, 0 errors reached the caller.",
       "used_by": [
+        "pipeline/gateway.py"
+      ]
+    },
+    {
+      "repo": "Tokenizer-Cost-Across-Languages",
+      "stage": "choose",
+      "evidence": "measured",
+      "commit": "bb8aee5992c8cbc7cc94b01bb2b0b938383efbf5",
+      "url": "https://github.com/rishika1099/Tokenizer-Cost-Across-Languages",
+      "results": "results/tax.json",
+      "finding": "The same document took 18x as many tokens in some languages as in English. Ethiopic and Lao fit about half a character in a token.",
+      "used_by": [
+        "pipeline/tokens.py",
         "pipeline/gateway.py"
       ]
     },
@@ -219,6 +232,19 @@
       "finding": "Needle retrieval was perfect at every depth up to 16k tokens. Beyond that is unmeasured.",
       "used_by": [
         "pipeline/confidence.py"
+      ]
+    },
+    {
+      "repo": "Underspecified-Question-Detector",
+      "stage": "confidence",
+      "evidence": "measured",
+      "commit": "e8d6f5be62f4a6efaf46d8322158c4f53c0ea9e4",
+      "url": "https://github.com/rishika1099/Underspecified-Question-Detector",
+      "results": "results/ambig.json",
+      "finding": "When sampled answers scattered, the question was often vague. Answer entropy separated 15 vague from 15 clear questions at AUC 0.90.",
+      "used_by": [
+        "pipeline/confidence.py",
+        "pipeline/gateway.py"
       ]
     },
     {

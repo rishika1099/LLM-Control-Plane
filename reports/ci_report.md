@@ -1,12 +1,12 @@
 # CI eval report — PASS
 
-Generated 2026-12-20T19:57:35+00:00
+Generated 2026-12-20T20:06:31+00:00
 
 ## provenance (real) — PASS
 
-Metrics: `{"source_repos": 22, "values_checked": 65, "values_matching": 65}`
+Metrics: `{"source_repos": 24, "values_checked": 92, "values_matching": 92}`
 
-- ✓ all_22_source_repos_present — missing: []
+- ✓ every_source_repo_indexed — missing: []
 - ✓ copied_values_match_source
 - ✓ every_repo_names_its_consumer
 
@@ -96,7 +96,7 @@ Metrics: `{"quarantined_segments": 8, "safety_refusals": 1, "output_repairs": 1,
 
 ## confidence_budget (real) — PASS
 
-Metrics: `{"mini_unanimous_calibrated_pct": 33.3, "grok_unanimous_calibrated_pct": 100.0, "plan_execute_tokens": 348.8, "escalations": 1, "budget_rejections": 2}`
+Metrics: `{"mini_unanimous_calibrated_pct": 33.3, "grok_unanimous_calibrated_pct": 100.0, "plan_execute_tokens": 348.8, "escalations": 1, "budget_rejections": 3}`
 
 - ✓ unanimous_mini_not_confident — 100% agreement on openai:gpt-4o-mini was right only 33.3% of the time (n=3, ECE 46.7), below the 80% threshold
 - ✓ unanimous_grok_answers
@@ -107,6 +107,8 @@ Metrics: `{"mini_unanimous_calibrated_pct": 33.3, "grok_unanimous_calibrated_pct
 - ✓ gateway_escalates_to_calibrated_model
 - ✓ gateway_rejects_infeasible_budget
 - ✓ context_beyond_measured_rejected_strict
+- ✓ non_latin_prompt_counted_by_script — context beyond the measured range
+- ✓ vague_chat_question_gets_clarify_advice
 
 ## optimise_gates (real) — PASS
 
