@@ -1,4 +1,4 @@
-# Measured LLM Pipeline
+# LLM Control Plane
 
 **An end-to-end LLM serving pipeline where every decision is backed by a
 measurement — including the decisions not to do something.**
