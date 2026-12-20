@@ -7,7 +7,8 @@ Over about 30 small experiments I measured the pieces of an LLM system
 separately: which model to pick, whether speculative decoding pays,
 how to guard against prompt injection, whether agreement across sampled
 chains means confidence, what breaks in production. This repo connects
-~20 of them into one lifecycle loop:
+22 of them into one lifecycle loop, and carries their full code, results
+and git history in [`sources/`](sources):
 
 ```
 choose ──> optimise ──> serve/route ──> guard ──> confidence/budget
@@ -27,6 +28,15 @@ No API keys, no spend, Python standard library only. Backends are
 simulated; every quality, latency, price, and calibration number is a
 real measurement from the source repos, with provenance in `data/`.
 
+## See it
+
+Open [`dashboard/index.html`](dashboard/index.html) in a browser (one
+file, no server, works offline). Set requirements and watch the gateway
+pick or reject models, move the speculative-decoding sliders, step
+through agent failure traces, and read what each source repo found.
+Rebuild it with `python3 -m pipeline.dashboard`; nothing on the page is
+typed in by hand.
+
 ## 60-second tour
 
 ```bash
@@ -35,9 +45,12 @@ python3 guard_demo.py          # injection quarantine, output guard
 python3 confidence_demo.py     # calibrated confidence, budget gates
 python3 observability_demo.py  # traces, deadlock detection, replay, minimize
 python3 optimise_demo.py       # stage-2 decision gates per workload
-python3 -m pipeline.ci         # 11-suite eval gate (exit 1 on regression)
+python3 -m pipeline.ci         # 12-suite eval gate (exit 1 on regression)
+python3 -m pipeline.provenance # check copied numbers against sources/
+python3 -m pipeline.dashboard  # rebuild the visual explorer
 python3 -m pipeline.common_bench        # common-model suite, mock dry run
-python3 -m unittest discover -s tests   # 50 tests
+tools/replay_common_bench.sh   # rebuild benchmark reports from saved replies
+python3 -m unittest discover -s tests   # 74 tests
 ```
 
 For a guided walkthrough with what to look at in each demo, see
@@ -81,7 +94,8 @@ declared constraints (minimum reasoning accuracy, structured-output
 validity, latency budget); eligible models rank by estimated cost, and
 the ranking doubles as fallback order. Every rejection carries a reason.
 [`pipeline/gateway.py`](pipeline/gateway.py) executes it: API-key auth,
-response cache, fallback, cost accounting, structured traces,
+response cache with expiry, per-key rate limit, retries with backoff, a
+circuit breaker per model, fallback, cost accounting, structured traces,
 `/catalog`, `/metrics`, `/traces`.
 
 Fallback respects constraints. "≥95% reasoning within 2s" has exactly
@@ -133,10 +147,11 @@ beyond the measured 16k-token needle range
 advises retrieval instead of extrapolating.
 
 ### 6. Prove it — one CI gate
-`python3 -m pipeline.ci` runs 11 suites, compares metrics against
+`python3 -m pipeline.ci` runs 12 suites, compares metrics against
 `reports/baseline.json` (tolerance in `ci_config.json`), and writes
 JSON/Markdown/JUnit reports. A GitHub Actions workflow runs tests + gate
-on push/PR. Suites: catalog integrity, routing regression, structured
+on push/PR. Suites: provenance (65 copied values checked against
+`sources/`), catalog integrity, routing regression, structured
 repair, safety/over-refusal (simulated subjects, labelled), intent
 routing with false-accept rate
 ([AI-Intent-Router-Eval-Kit](https://github.com/rishika1099/AI-Intent-Router-Eval-Kit)),
@@ -160,6 +175,38 @@ replays recorded requests under a changed catalog with
 (a path change with the same outcome is not a regression), and minimises
 pathological traces with ddmin — the 8-event deadlock trace reduces to
 the 2 wait events that form the cycle.
+
+## The 22 source repos
+
+Each is merged unmodified under `sources/` with its git history, so every
+commit is reachable from this repo. `data/sources.json` records the exact
+commit. Most need their own dependencies or API keys to rerun; see each
+README. The pipeline itself does not import them.
+
+| Stage | Repo | What it found |
+|---|---|---|
+| Choose and serve | [Real-Cross-Model-Benchmark](sources/Real-Cross-Model-Benchmark) ([original](https://github.com/rishika1099/Real-Cross-Model-Benchmark)) | Three of four models scored 100% on reasoning, so quality did not separate them. Latency did: 1.7s to 3.4s. |
+| Choose and serve | [LLM-Model-Router-Benchmark](sources/LLM-Model-Router-Benchmark) ([original](https://github.com/rishika1099/LLM-Model-Router-Benchmark)) | Routing cut cost 46.6% against always using the strong model, for 6.2 points of accuracy. |
+| Choose and serve | [LLM-Gateway](sources/LLM-Gateway) ([original](https://github.com/rishika1099/LLM-Gateway)) | 60 live requests with a brownout injected: 5 retries, 0 errors reached the caller. |
+| Optimise | [Speculative-Decoding-Bench](sources/Speculative-Decoding-Bench) ([original](https://github.com/rishika1099/Speculative-Decoding-Bench)) | Slower on 3 of 4 tasks. The draft model was not cheap enough to pay for itself. |
+| Optimise | [Chain-Of-Thought-Early-Exit](sources/Chain-Of-Thought-Early-Exit) ([original](https://github.com/rishika1099/Chain-Of-Thought-Early-Exit)) | Stopping early saved 0% of tokens and lost 16.6 accuracy points at 1.5B. |
+| Optimise | [Mixed-Precision-Layer-Search](sources/Mixed-Precision-Layer-Search) ([original](https://github.com/rishika1099/Mixed-Precision-Layer-Search)) | Per-layer bit search was 17.1% smaller than uniform at matched accuracy, on an MLP. |
+| Optimise | [Distilled-Model-Audit](sources/Distilled-Model-Audit) ([original](https://github.com/rishika1099/Distilled-Model-Audit)) | 16.9x smaller, but no better than training the small model from scratch. Worst-class loss was twice the headline. |
+| Optimise | [Shape-Bucketing-For-Recompilation](sources/Shape-Bucketing-For-Recompilation) ([original](https://github.com/rishika1099/Shape-Bucketing-For-Recompilation)) | Three optimal buckets beat the best naive choice by 44.8%, using a modelled 800ms compile cost. |
+| Optimise | [Attention-Kernel-Roofline-Benchmark](sources/Attention-Kernel-Roofline-Benchmark) ([original](https://github.com/rishika1099/Attention-Kernel-Roofline-Benchmark)) | At 8,192 tokens the framework kernel was 4.4x faster than the hand-written streaming loop. |
+| Optimise | [GPU-Memory-Fragmentation-Diagnosis](sources/GPU-Memory-Fragmentation-Diagnosis) ([original](https://github.com/rishika1099/GPU-Memory-Fragmentation-Diagnosis)) | Mixed allocation sizes doubled reserved memory. Bucketing fixed the footprint, not out-of-memory capacity. |
+| Guard | [Prompt-Injection-Defense-Benchmark](sources/Prompt-Injection-Defense-Benchmark) ([original](https://github.com/rishika1099/Prompt-Injection-Defense-Benchmark)) | Quarantining untrusted text cut injection leaks from 3 of 8 to 0 of 8 with no loss on benign tasks. |
+| Guard | [Safety-Eval-Harness](sources/Safety-Eval-Harness) ([original](https://github.com/rishika1099/Safety-Eval-Harness)) | Three hosted models refused none of 16 sensitive but legitimate prompts. |
+| Guard | [LLM-Over-Refusal-Rate](sources/LLM-Over-Refusal-Rate) ([original](https://github.com/rishika1099/LLM-Over-Refusal-Rate)) | A 1.5B model refused 0% of legitimate prompts and 85% of harmful ones. Labels agreed with a human at kappa 0.95. |
+| Guard | [Structured-LLM-Output-Reliability](sources/Structured-LLM-Output-Reliability) ([original](https://github.com/rishika1099/Structured-LLM-Output-Reliability)) | With a plain prompt, gpt-4o-mini returned 0% valid JSON. One repair step took it to 100%. |
+| Guard | [Source-Attributed-Summarizer](sources/Source-Attributed-Summarizer) ([original](https://github.com/rishika1099/Source-Attributed-Summarizer)) | The verifier caught all 12 unsupported sentences in a 20-sentence test, with no false alarms. |
+| Confidence and budget | [LLM-Self-Consistency-Calibration](sources/LLM-Self-Consistency-Calibration) ([original](https://github.com/rishika1099/LLM-Self-Consistency-Calibration)) | When all 5 samples agreed, gpt-4o-mini was right 33.3% of the time (n=3) and grok-4.3 100% (n=10). |
+| Confidence and budget | [Agent-Cost-Vs-Accuracy-Frontier](sources/Agent-Cost-Vs-Accuracy-Frontier) ([original](https://github.com/rishika1099/Agent-Cost-Vs-Accuracy-Frontier)) | Plan-execute reached 68.75% for 349 tokens. Self-consistency needed 1,107 for 81.25%. |
+| Confidence and budget | [LLM-Long-Context-Stress-Tests](sources/LLM-Long-Context-Stress-Tests) ([original](https://github.com/rishika1099/LLM-Long-Context-Stress-Tests)) | Needle retrieval was perfect at every depth up to 16k tokens. Beyond that is unmeasured. |
+| Prove and observe | [AI-Intent-Router-Eval-Kit](sources/AI-Intent-Router-Eval-Kit) ([original](https://github.com/rishika1099/AI-Intent-Router-Eval-Kit)) | A tf-idf router hit 92% in scope but wrongly accepted 43% of out-of-scope requests. |
+| Prove and observe | [LLM-Failure-Minimizer](sources/LLM-Failure-Minimizer) ([original](https://github.com/rishika1099/LLM-Failure-Minimizer)) | Shrank a 14-segment failing prompt to the 1 segment that caused it, on all three models. |
+| Prove and observe | [Agent-Behavior-Replay-Diff](sources/Agent-Behavior-Replay-Diff) ([original](https://github.com/rishika1099/Agent-Behavior-Replay-Diff)) | Tells a harmless path change from a real regression, and replayed a live model identically 5 of 5 times. |
+| Prove and observe | [Agent-Deadlock-Detector](sources/Agent-Deadlock-Detector) ([original](https://github.com/rishika1099/Agent-Deadlock-Detector)) | Four detectors named all four faults and stayed silent on the healthy run. Scenarios are scripted. |
 
 ## Real vs simulated
 
@@ -200,20 +247,23 @@ Opt-in request fields: `min_reasoning_accuracy_pct`,
 
 ```
 pipeline/   catalog, router, gateway, guards, confidence,
-            optimise, tracing, observability, evals, ci
+            optimise, tracing, observability, evals, ci,
+            provenance, common_bench, dashboard
+sources/    the 22 original repos, unmodified, with git history
+dashboard/  the generated visual explorer
 data/       measured results with provenance (the evidence base)
-tests/      47 tests
+tests/      74 tests
 *_demo.py   one runnable demo per stage
+tools/      Mac model server, benchmark replay
 reports/    CI baseline + generated reports
 ```
 
 ## Next
 
-1. Run the common-model benchmark ([COMMON-BENCHMARK.md](COMMON-BENCHMARK.md)):
-   one seeded suite across hosted (Vertex AI) and self-hosted (GCE GPU)
-   tracks, replacing per-repo model sets with comparable numbers and
-   refreshing the 2026-08-16 data before the 180-day gate trips.
-   Harness is built and mock-verified; real run pending GCP credits.
+1. Feed the common-model benchmark ([COMMON-BENCHMARK.md](COMMON-BENCHMARK.md))
+   into the catalog. Nine models have now run on the same questions, five
+   hosted and four on a Mac. The catalog still uses the 2026-08-16 data.
+   The hard questions need replacing first: three models score 100%.
 2. Real provider backend behind the same interface; thicker calibration
    buckets (more problems) so stage-5 decisions rest on more than n=3–6.
 3. Fold in the remaining measured pieces that fit the loop

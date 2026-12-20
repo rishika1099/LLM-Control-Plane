@@ -1,0 +1,93 @@
+{
+  "data_source": "real API calls",
+  "n_requests": 16,
+  "cheap_model": "gpt-4o-mini",
+  "strong_model": "grok-4.3",
+  "prices_usd_per_mtok": {
+    "gpt-4o-mini": [
+      0.15,
+      0.6
+    ],
+    "claude-haiku-4-5": [
+      1.0,
+      5.0
+    ],
+    "grok-4.3": [
+      3.0,
+      15.0
+    ],
+    "gpt-4o": [
+      2.5,
+      10.0
+    ]
+  },
+  "policies": [
+    "always-cheap",
+    "always-strong",
+    "random",
+    "router"
+  ],
+  "summary": {
+    "always-cheap": {
+      "accuracy_pct": 68.8,
+      "cost_per_1k": 0.005,
+      "mean_latency_ms": 597,
+      "p95_latency_ms": 776,
+      "escalation_pct": 0.0,
+      "errors": 0,
+      "routed": {
+        "gpt-4o-mini": 16,
+        "grok-4.3": 0
+      }
+    },
+    "always-strong": {
+      "accuracy_pct": 100.0,
+      "cost_per_1k": 0.734,
+      "mean_latency_ms": 3180,
+      "p95_latency_ms": 6531,
+      "escalation_pct": 0.0,
+      "errors": 0,
+      "routed": {
+        "gpt-4o-mini": 0,
+        "grok-4.3": 16
+      }
+    },
+    "random": {
+      "accuracy_pct": 75.0,
+      "cost_per_1k": 0.382,
+      "mean_latency_ms": 2414,
+      "p95_latency_ms": 6421,
+      "escalation_pct": 0.0,
+      "errors": 0,
+      "routed": {
+        "gpt-4o-mini": 7,
+        "grok-4.3": 9
+      }
+    },
+    "router": {
+      "accuracy_pct": 93.8,
+      "cost_per_1k": 0.392,
+      "mean_latency_ms": 2909,
+      "p95_latency_ms": 8482,
+      "escalation_pct": 43.8,
+      "errors": 0,
+      "routed": {
+        "gpt-4o-mini": 9,
+        "grok-4.3": 7
+      }
+    }
+  },
+  "task_mix": {
+    "classify": 4,
+    "extract": 3,
+    "factual": 2,
+    "reason": 7
+  },
+  "headline": {
+    "cost_saving_pct": 46.6,
+    "latency_saving_pct": 8.5,
+    "accuracy_gap_pts": 6.2,
+    "escalation_pct": 43.8
+  },
+  "generated_at": "2026-08-05 23:02"
+}

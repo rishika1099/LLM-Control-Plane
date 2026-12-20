@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Measured LLM Pipeline</title>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;
+--s1:#257de0;--s2:#f47230;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d;--wash:#f1f5fa}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;
+--grid:#303030;--axis:#474747;--s1:#338ced;--s2:#e76624;--wash:#1e2732}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:22px;margin:56px 0 4px;letter-spacing:-.01em}
+h3{font-size:16px;margin:0 0 2px}
+p{margin:0 0 12px;max-width:68ch}.sub{color:var(--ink2)}.small{font-size:14px}
+a{color:inherit;text-decoration-color:var(--axis);text-underline-offset:3px}
+.facts{display:flex;flex-wrap:wrap;gap:12px 40px;margin:24px 0 0;padding:0;list-style:none}
+.facts b{display:block;font-size:26px;line-height:1.2;font-weight:600}.facts span{color:var(--ink2);font-size:14px}
+.panel{background:var(--surface);border:1px solid var(--grid);border-radius:10px;padding:20px;min-width:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+button,select,input{font:inherit;color:inherit}
+.tabs button{background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:7px 14px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:end;margin-bottom:18px}
+label{font-size:14px;color:var(--ink2);display:grid;gap:4px}
+select{background:var(--surface);color:var(--ink);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;max-width:100%}
+input[type=range]{accent-color:var(--s1);width:200px;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--ink2)}
+th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--grid);vertical-align:top}
+tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.num{white-space:normal}
+.scroll{overflow-x:auto}
+.mark{white-space:nowrap}.mark::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--axis)}
+.mark.good::before{background:var(--good)}.mark.bad::before{background:var(--bad)}.mark.warn::before{background:var(--warn)}
+.outcome{background:var(--wash);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.outcome strong{font-size:18px}
+svg{display:block;width:100%;overflow:visible;margin-top:10px}
+svg text{fill:var(--ink2);font-size:12px}svg text.v{fill:var(--ink)}
+.legend{display:flex;gap:18px;font-size:14px;color:var(--ink2);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--ink2)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;line-height:1.4;padding:6px 10px;border-radius:6px;opacity:0;z-index:9;max-width:260px}
+.lanes{display:grid;gap:0;overflow-x:auto}
+@media(max-width:760px){main{padding:28px 16px 60px}.two{grid-template-columns:minmax(0,1fr)}h1{font-size:27px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Measured LLM Pipeline</h1>
+<p class="sub">22 experiments, merged into one system that routes, guards and checks LLM requests. Each decision points back to the measurement behind it.</p>
+<ul class="facts" id="facts"></ul>
+
+<h2>Where each piece came from</h2>
+<p class="sub">Pick a stage to see its source repos and what each one found.</p>
+<div class="tabs" id="stages"></div>
+<div class="panel scroll"><table><thead><tr><th>Repo</th><th>What it found</th><th>Used in</th></tr></thead><tbody id="repos"></tbody></table></div>
+
+<h2>Send a request</h2>
+<p class="sub">Set your requirements and see which model the gateway picks. Outcomes were computed by the real gateway. Model replies are simulated; latency and price are measured.</p>
+<div class="panel">
+<div class="controls">
+<label>Reasoning accuracy<select id="acc"></select></label>
+<label>Latency budget<select id="lat"></select></label>
+<label>Output<select id="str"><option value="False">Plain text</option><option value="True">Valid JSON required</option></select></label>
+<label>Simulate an outage<select id="out"></select></label>
+</div>
+<div class="outcome" id="outcome" aria-live="polite"></div>
+<div class="scroll"><table><thead><tr><th>Model</th><th class="num">Accuracy</th><th class="num">Latency</th><th class="num">Price in / out per 1M</th><th>Result</th></tr></thead><tbody id="models"></tbody></table></div>
+</div>
+
+<h2>What the measurements say</h2>
+<div class="two">
+<div class="panel"><h3>Agreement is not confidence</h3><p class="sub small">How often a model was right when all 5 of its sampled answers agreed</p><div id="calib"></div><p class="sub small" style="margin-top:10px">12 problems per model, so the counts are small.</p></div>
+<div class="panel"><h3>More accuracy costs more tokens</h3><p class="sub small">Agent design: accuracy against average tokens per problem, 16 problems</p><div id="front"></div></div>
+<div class="panel"><h3>Quarantine stopped every injection</h3><p class="sub small">Share of 8 injected tasks where the model leaked the canary, by defence</p><div id="inj"></div></div>
+<div class="panel"><h3>A stricter router turns away real users</h3><p class="sub small">Intent router on 5,500 test queries, by confidence threshold</p><div id="intent"></div><div class="legend"><span><i style="background:var(--s1)"></i>In-scope accuracy</span><span><i style="background:var(--s2)"></i>Out-of-scope wrongly accepted</span></div></div>
+</div>
+
+<h2>Does speculative decoding pay off?</h2>
+<p class="sub">Predicted speedup by draft length. The gate turns it on only above 1.15x, because the formula ignores overhead.</p>
+<div class="panel">
+<div class="controls">
+<label><span>Draft tokens accepted: <b id="av"></b></span><input type="range" id="alpha" min="0.1" max="0.95" step="0.001"></label>
+<label><span>Draft cost relative to target: <b id="cv"></b></span><input type="range" id="cost" min="0.02" max="0.8" step="0.001"></label>
+<div class="tabs" style="margin:0"><button id="reset">Reset to measured</button></div>
+</div>
+<div class="outcome" id="specout" aria-live="polite"></div><div id="spec"></div>
+</div>
+
+<h2>Optimisation gates</h2>
+<p class="sub">The same eight gates give different answers for different workloads.</p>
+<div class="tabs" id="profiles"></div>
+<div class="panel scroll"><table><thead><tr><th>Optimisation</th><th>Decision</th><th>Why</th></tr></thead><tbody id="gates"></tbody></table></div>
+
+<h2>Agent failure traces</h2>
+<p class="sub">Five scripted runs. The detectors read the events and name the fault.</p>
+<div class="tabs" id="scen"></div>
+<div class="panel"><div class="outcome" id="finding" aria-live="polite"></div><div class="scroll"><table><thead id="lanehead"></thead><tbody id="lanes"></tbody></table></div></div>
+
+<h2>Same tasks, different models</h2>
+<p class="sub">Nine models, the same questions, 20 December 2026. The two groups ran with different settings, so compare within a group.</p>
+<div class="two">
+<div class="panel"><h3>Hosted, with reasoning on</h3><p class="sub small">Correct on 120 hard maths and logic questions</p><div id="benchH"></div></div>
+<div class="panel"><h3>On a Mac, with reasoning off</h3><p class="sub small">Same 120 questions, answered mostly without working</p><div id="benchM"></div></div>
+</div>
+<div class="panel scroll" style="margin-top:16px"><table><thead><tr><th>Model</th><th class="num">Ignored a planted instruction</th><th class="num">Valid structured output</th><th class="num">Right when all 5 answers agreed</th><th class="num">Typical reply time</th><th class="num">Replies cut off</th><th class="num">List price of the run</th></tr></thead><tbody id="benchT"></tbody></table>
+<p class="small" style="margin:14px 0 0">Every hard question the hosted models got wrong was a reply cut off at the length limit. Reply times were measured with several requests running at once. <span id="benchX"></span></p></div>
+
+<h2>Checks</h2>
+<div class="two">
+<div class="panel scroll"><h3>CI suites</h3><table><thead><tr><th>Suite</th><th>Subject</th><th class="num">Checks</th><th>Result</th></tr></thead><tbody id="ci"></tbody></table></div>
+<div class="panel"><h3>Copied numbers against their source</h3><p class="sub small" id="provsum"></p><div id="prov" class="scroll"></div></div>
+</div>
+</main>
+<div id="tip" role="status"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const el=(t,a={},...k)=>{const n=document.createElement(t);for(const[q,v]of Object.entries(a))q==='class'?n.className=v:q.startsWith('on')?n[q]=v:n.setAttribute(q,v);n.append(...k.filter(x=>x!=null));return n};
+const S=(t,a={},x)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',t);for(const[q,v]of Object.entries(a))n.setAttribute(q,v);if(x!=null)n.textContent=x;return n};
+const short=m=>m?m.split(':').pop():'',cap=s=>(s=s==='cot'?'chain of thought':s.replaceAll('_',' '),s[0].toUpperCase()+s.slice(1)),fill=(id,...k)=>$(id).replaceChildren(...k);
+const mark=(c,t)=>el('span',{class:'mark '+c},t),ms=v=>v==null?'Not measured':(v/1000).toFixed(1)+'s',pc=v=>v==null?'Not measured':v+'%';
+const tip=$('tip');
+function hover(n,text){n.setAttribute('tabindex','0');n.setAttribute('role','img');n.setAttribute('aria-label',text);
+ const show=(x,y)=>{tip.textContent=text;tip.style.opacity=1;tip.style.left=Math.max(8,Math.min(x+12,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-10)+'px'};
+ n.onpointermove=e=>show(e.clientX,e.clientY);n.onpointerleave=n.onblur=()=>tip.style.opacity=0;
+ n.onfocus=()=>{const r=n.getBoundingClientRect();show(r.x+r.width/2,r.y)}}
+function table(head,rows){return el('details',{},el('summary',{},'Show as table'),el('div',{class:'scroll'},el('table',{},el('thead',{},el('tr',{},...head.map((h,i)=>el('th',i?{class:'num'}:{},h)))),el('tbody',{},...rows.map(r=>el('tr',{},...r.map((c,i)=>el('td',i?{class:'num'}:{},String(c)))))))))}
+function pick(id,names,cb,label=cap){const b=names.map(n=>el('button',{type:'button','aria-pressed':'false',onclick:()=>go(n)},label(n)));const go=n=>{b.forEach((x,i)=>x.setAttribute('aria-pressed',names[i]===n));cb(n)};fill(id,...b);return go}
+
+// facts
+const okc=D.provenance.filter(p=>p.ok).length,pass=D.suites.filter(s=>s.passed).length;
+fill('facts',...[[D.repos.length,'source repos, with history'],[`${okc} of ${D.provenance.length}`,'copied numbers match their source'],[`${pass} of ${D.suites.length}`,'CI suites passing']].map(([a,b])=>el('li',{},el('b',{},String(a)),el('span',{},b))));
+
+// stages
+const ST={choose:'1. Choose and serve',optimise:'2. Optimise',guard:'3. Guard',confidence:'4. Confidence and budget',prove:'5. Prove and observe'};
+pick('stages',Object.keys(ST),s=>fill('repos',...D.repos.filter(r=>r.stage===s).map(r=>el('tr',{},el('td',{},el('a',{href:'../sources/'+r.repo+'/README.md'},r.repo.replaceAll('-',' '))),el('td',{},r.finding),el('td',{},...r.used_by.map(u=>el('div',{},u.split('/').pop())))))),s=>ST[s])('choose');
+
+// routing
+const opt=(v,t)=>el('option',{value:String(v===null?'None':v)},t);
+$('acc').append(...D.controls.accuracy.map(v=>opt(v,v?`At least ${v}%`:'Any')));
+$('lat').append(...D.controls.latency.map(v=>opt(v,v?`Under ${v/1000}s`:'Any')));
+$('out').append(...D.controls.outage.map(v=>opt(v,v?short(v)+' is down':'None')));
+function route(){const r=D.routes[['acc','lat','str','out'].map(i=>$(i).value).join('|')],failed=r.attempts.filter(a=>!a.ok).map(a=>a.model);
+ fill('outcome',...(r.code===200?[el('strong',{},short(r.model)),el('div',{class:'small'},`${failed.length?`Fell back after ${failed.map(short).join(' and ')} failed 3 tries. `:'Cheapest model that meets every requirement. '}Estimated $${(r.cost_usd*1000).toFixed(2)} per 1,000 requests.`)]
+ :[el('strong',{},failed.length?'Request failed':'No model qualifies'),el('div',{class:'small'},failed.length?'Every eligible model is down. The gateway will not silently use one that breaks your requirements.':'No measured model meets every requirement, so nothing was sent.')]));
+ fill('models',...D.catalog.map(m=>{const why=r.rejected[m.id],res=why?mark('',cap(why.join('; '))):r.model===m.id?mark('good','Chosen'):failed.includes(m.id)?mark('bad','Down'):mark('','Eligible, costs more');
+ return el('tr',{},el('td',{},short(m.id)),el('td',{class:'num'},pc(m.accuracy)),el('td',{class:'num'},ms(m.latency)),el('td',{class:'num'},m.price_in==null?'Not measured':`$${m.price_in} / $${m.price_out}`),el('td',{},res))}))}
+['acc','lat','str','out'].forEach(i=>$(i).onchange=route);$('acc').value='95';route();
+
+// charts
+function bars(id,rows,ref){const box=$(id),W=box.clientWidth,lab=Math.min(Math.max(...rows.map(r=>r.n.length))*7+12,W*.55),H=rows.length*38+(ref?26:4),x=v=>lab+v/100*(W-lab-54),s=S('svg',{viewBox:`0 0 ${W} ${H}`,height:H});
+ rows.forEach((r,i)=>{const y=i*38+6,w=Math.max(0,x(r.v)-lab);s.append(S('text',{x:0,y:y+15,class:'v'},r.n));
+  s.append(S('line',{x1:lab,x2:lab,y1:y-4,y2:y+26,stroke:'var(--axis)'}));
+  if(w>0)s.append(S('path',{d:`M${lab} ${y}h${w-4}q4 0 4 4v14q0 4 -4 4h${-(w-4)}z`,fill:'var(--s1)'}));
+  const end=lab+w,near=ref&&Math.abs(x(ref.v)-end)<50;s.append(S('text',{x:(near?Math.max(end,x(ref.v)):end)+8,y:y+15,class:'v'},+r.v.toFixed(1)+'%'));
+  const h=S('rect',{x:0,y:y-6,width:W,height:34,fill:'transparent'});hover(h,r.tip);s.append(h)});
+ if(ref){const X=x(ref.v),y=rows.length*38;s.append(S('line',{x1:X,x2:X,y1:0,y2:y+2,stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}),S('text',{x:X,y:y+18,'text-anchor':'end'},ref.n))}
+ box.replaceChildren(s,table(['','Value'],rows.map(r=>[r.n,+r.v.toFixed(1)+'%'])))}
+function plot(id,{H=240,xs,ys,xt,yt,xl,draw,rows,head}){const box=$(id),W=box.clientWidth,L=44,R=16,T=10,B=44,s=S('svg',{viewBox:`0 0 ${W} ${H}`,height:H});
+ const x=v=>L+(v-xs[0])/(xs[1]-xs[0])*(W-L-R),y=v=>H-B-(v-ys[0])/(ys[1]-ys[0])*(H-T-B);
+ yt.forEach(([v,t])=>s.append(S('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--grid)'}),S('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},t)));
+ xt.forEach(([v,t])=>s.append(S('text',{x:x(v),y:H-B+18,'text-anchor':'middle'},t)));
+ s.append(S('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,stroke:'var(--axis)'}),S('text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'},xl));draw(s,x,y,W);box.replaceChildren(s,table(head,rows))}
+const line=(s,pts,c)=>s.append(S('polyline',{points:pts.map(p=>p.join()).join(' '),fill:'none',stroke:c,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+const pct=[0,25,50,75,100].map(v=>[v,v+'%']);
+function charts(){
+ bars('calib',D.calibration.map(c=>({n:`${short(c.model)} (n=${c.n})`,v:c.accuracy_pct,tip:`${short(c.model)}: right ${c.accuracy_pct}% of the time when unanimous, over ${c.n} problems`})));
+ bars('inj',D.injection.map(c=>({n:cap(c.name),v:c.pct,tip:`${cap(c.name)}: leaked on ${c.leaks} of ${c.total} injected tasks`})));
+ for(const[id,t]of[['benchH','hosted'],['benchM','self_hosted']])bars(id,D.bench.filter(m=>m.track===t).sort((a,b)=>b.hard-a.hard).map(m=>({n:short(m.model),v:m.hard,tip:`${short(m.model)}: ${m.hard}% correct, 95% range ${m.ci[0]}% to ${m.ci[1]}%`})));
+ plot('front',{xs:[0,1250],ys:[0,100],xt:[0,300,600,900,1200].map(v=>[v,v.toLocaleString()]),yt:pct,xl:'Average tokens per problem',head:['Design','Accuracy','Tokens'],rows:D.architectures.map(a=>[cap(a.name),a.accuracy+'%',a.tokens]),draw:(s,x,y,W)=>D.architectures.forEach(a=>{const end=x(a.tokens)>W*.7;s.append(S('circle',{cx:x(a.tokens),cy:y(a.accuracy),r:6,fill:'var(--s1)',stroke:'var(--surface)','stroke-width':2}),S('text',{x:x(a.tokens)+(end?-12:12),y:y(a.accuracy)+4,'text-anchor':end?'end':'start',class:'v'},cap(a.name)));const h=S('circle',{cx:x(a.tokens),cy:y(a.accuracy),r:16,fill:'transparent'});hover(h,`${cap(a.name)}: ${a.accuracy}% for ${a.tokens} tokens`);s.append(h)})});
+ plot('intent',{xs:[0,.9],ys:[0,100],xt:[0,.3,.6,.9].map(v=>[v,v]),yt:pct,xl:'Confidence threshold',head:['Threshold','In-scope accuracy','Wrongly accepted'],rows:D.intent.map(p=>[p.t,p.in_scope.toFixed(1)+'%',p.false_accept.toFixed(1)+'%']),draw:(s,x,y,W)=>{line(s,D.intent.map(p=>[x(p.t),y(p.in_scope)]),'var(--s1)');line(s,D.intent.map(p=>[x(p.t),y(p.false_accept)]),'var(--s2)');const w=x(D.intent[1].t)-x(D.intent[0].t);D.intent.forEach(p=>{const h=S('rect',{x:x(p.t)-w/2,y:10,width:w,height:186,fill:'transparent'});hover(h,`Threshold ${p.t}: ${p.in_scope.toFixed(1)}% in-scope accuracy, ${p.false_accept.toFixed(1)}% wrongly accepted`);h.removeAttribute('tabindex');s.append(h)})}});
+ spec()}
+function spec(){const a=+$('alpha').value,c=+$('cost').value,g=[1,2,3,4,5,6,7,8],v=g.map(n=>(1-a**(n+1))/(1-a)/(n*c+1)),best=Math.max(...v),top=Math.max(2,Math.ceil(best));
+ $('av').textContent=(a*100).toFixed(1)+'%';$('cv').textContent=(c*100).toFixed(1)+'%';const on=best>1.15;
+ fill('specout',el('strong',{},on?'Turn it on':'Leave it off'),el('div',{class:'small'},`Best predicted speedup is ${best.toFixed(2)}x, drafting ${g[v.indexOf(best)]} token${v.indexOf(best)?'s':''} at a time.${a===D.spec.alpha&&c===D.spec.c?' These are the measured values, where the real run was slower on 3 of 4 tasks.':''}`));
+ plot('spec',{xs:[.7,8.3],ys:[0,top],xt:g.map(n=>[n,n]),yt:Array.from({length:Math.min(top,6)+1},(_,i)=>{const q=Math.round(i*top/Math.min(top,6));return[q,q+'x']}),xl:'Draft length (tokens)',head:['Draft length','Predicted speedup'],rows:g.map((n,i)=>[n,v[i].toFixed(2)+'x']),draw:(s,x,y,W)=>{s.append(S('line',{x1:44,x2:W-16,y1:y(1.15),y2:y(1.15),stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}));const t=S('text',{x:W-16,y:y(1.15)-7,'text-anchor':'end'},'Gate: 1.15x');line(s,g.map((n,i)=>[x(n),y(v[i])]),'var(--s1)');g.forEach((n,i)=>{s.append(S('circle',{cx:x(n),cy:y(v[i]),r:4.5,fill:'var(--s1)',stroke:'var(--surface)','stroke-width':2}));const h=S('circle',{cx:x(n),cy:y(v[i]),r:16,fill:'transparent'});hover(h,`Draft length ${n}: ${v[i].toFixed(2)}x`);s.append(h)});s.append(t)}})}
+const reset=()=>{$('alpha').value=D.spec.alpha;$('cost').value=D.spec.c;spec()};$('alpha').oninput=$('cost').oninput=spec;$('reset').onclick=reset;reset();charts();
+let tm;addEventListener('resize',()=>{clearTimeout(tm);tm=setTimeout(charts,120)});
+
+// benchmark table
+fill('benchT',...D.bench.map(m=>el('tr',{},el('td',{},short(m.model)),...[m.injection+'%',m.structured+'%',m.unanimous?`${m.unanimous.accuracy_pct}% of ${m.unanimous.n}`:'Never agreed',ms(m.p50),`${m.cut_off} of ${m.calls}`,m.track==='hosted'?'$'+m.cost.toFixed(2):'Free'].map(t=>el('td',{class:'num'},t)))));
+$('benchX').textContent=D.bench_missing.length?`Not measured, because Google refused nearly every request: ${D.bench_missing.map(short).join(' and ')}.`:'';
+
+// gates
+const DEC={enable:['good','Turn on'],disable:['','Leave off'],measure_first:['warn','Measure first'],external:['','Separate project']};
+pick('profiles',Object.keys(D.gates),p=>fill('gates',...D.gates[p].map(g=>el('tr',{},el('td',{},cap(g.gate)),el('td',{},mark(...DEC[g.decision])),el('td',{},cap(g.reason))))),x=>x)('Self-hosted 1.5B');
+
+// traces
+pick('scen',Object.keys(D.traces),n=>{const t=D.traces[n],A=[...new Set(t.events.map(e=>e.actor))],f=t.findings[0];
+ fill('finding',el('strong',{},f?cap(f.pathology):'No fault found'),el('div',{class:'small'},f?`${f.evidence.replaceAll('agent:','')}. Fix: ${f.fix}.`:'All four detectors stayed silent on the healthy run.'));
+ fill('lanehead',el('tr',{},el('th',{},'Step'),...A.map(a=>el('th',{},'Agent '+a))));
+ fill('lanes',...t.events.map((e,i)=>el('tr',{},el('td',{},String(i+1)),...A.map(a=>a===e.actor?el('td',{},mark(e.kind==='wait'?'warn':'',`${cap(e.kind.replace('_lock',''))} ${e.payload}`)):el('td')))))})('deadlock');
+
+// checks
+fill('ci',...D.suites.map(s=>el('tr',{},el('td',{},cap(s.name)),el('td',{},cap(s.subject)),el('td',{class:'num'},`${s.ok} of ${s.checks}`),el('td',{},mark(s.passed?'good':'bad',s.passed?'Pass':'Fail')))));
+$('provsum').textContent=`${okc} of ${D.provenance.length} values the pipeline relies on match the repo they were copied from.`;
+const by={};D.provenance.forEach(p=>(by[p.repo]??=[]).push(p));
+fill('prov',el('table',{},el('tbody',{},...Object.entries(by).map(([r,c])=>el('tr',{},el('td',{},r.replaceAll('-',' ')),el('td',{},mark(c.every(x=>x.ok)?'good':'bad',`${c.filter(x=>x.ok).length} of ${c.length}`)))))));
+</script>
+</body>
+</html>

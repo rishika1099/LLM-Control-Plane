@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context-Window Stress Tester</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 09</div>
+    <h1>Context-Window Stress Tester</h1>
+    <p id="sub">Real needle-in-a-haystack against <strong>real models</strong>: a fact planted at a controlled depth inside a long document, swept across depth and context length.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>Headline: the "lost in the middle" effect did not reproduce</h2>
+    <p class="sub" style="margin:0">At 1k–16k tokens, every model retrieved the needle at <strong>every depth, every length, with every distractor count</strong>. This is a negative result and it is the honest one: the dramatic mid-context degradation reported for older models does not appear in these current models at these lengths. Degradation would need far longer contexts (100k+) to probe. A simulation would have happily drawn the expected U-curve — the real run says otherwise.</p>
+  </div>
+
+  <div class="card">
+    <h2>Retrieval accuracy: depth x context length</h2>
+    <p class="sub">rows are needle depth in the document, columns are context length</p>
+    <div id="heatmaps"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Distractor sensitivity</h2>
+      <p class="sub">near-miss facts (same shape, wrong value) planted alongside the needle, at the longest context</p>
+      <div id="c-dis"></div>
+    </div>
+    <div class="card">
+      <h2>Latency vs context length</h2>
+      <p class="sub">real end-to-end response time as the prompt grows</p>
+      <div id="c-lat"></div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, R = D.results;
+const M = D.models, short = m => m.split(":")[1] || m;
+const L = D.lengths, DE = D.depths;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${DE.length} depths x ${L.length} lengths x ${D.trials} trials</strong> per model, ${D.generated_at}.`;
+
+// Python wrote depth keys via str(float) ("0.0", "1.0"); JS String(0) gives "0".
+// Resolve each depth to its actual key rather than assuming the format matches.
+const gridRow = (m, d) => {
+  const g = R[m].grid;
+  const key = Object.keys(g).find(k => Math.abs(parseFloat(k) - d) < 1e-9);
+  return key ? g[key] : L.map(() => 0);
+};
+const allVals = M.flatMap(m => Object.values(R[m].grid).flat());
+const minAcc = Math.min(...allVals);
+const slowest = M.reduce((a,b)=> R[a].latency_ms[R[a].latency_ms.length-1] >= R[b].latency_ms[R[b].latency_ms.length-1] ? a : b);
+C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "live API calls" },
+  { k: "Lowest accuracy seen", v: minAcc + "%", d: "across every depth and length", dir: minAcc === 100 ? "up" : "down" },
+  { k: "Longest context tested", v: (L[L.length-1]/1000) + "k", d: "tokens per request" },
+  { k: "Slowest at max length", v: R[slowest].latency_ms[R[slowest].latency_ms.length-1] + " ms", d: short(slowest) },
+]);
+
+// one heatmap per model
+const wrap = document.getElementById("heatmaps");
+M.forEach(m => {
+  const h = document.createElement("h3");
+  h.style.cssText = "font-size:13px;margin:14px 0 4px;color:var(--ink-2)";
+  h.textContent = short(m);
+  wrap.appendChild(h);
+  const box = document.createElement("div");
+  wrap.appendChild(box);
+  C.heatmap(box, {
+    rows: DE.map(d => "depth " + Math.round(d*100) + "%"),
+    cols: L.map(x => (x/1000) + "k"),
+    values: DE.map(d => gridRow(m, d)),
+    showValues: true, digits: 0, unit: "accuracy %", min: 0, max: 100,
+    xLabel: "context length (tokens)", cellHeight: 26,
+  });
+});
+
+const dk = Object.keys(R[M[0]].distractors);
+C.groupedBar(document.getElementById("c-dis"), {
+  labels: dk.map(k => k + " distractors"),
+  series: M.map(m => ({ name: short(m), values: dk.map(k => R[m].distractors[k]) })),
+  unit: "%",
+});
+C.line(document.getElementById("c-lat"), {
+  x: L.map(x => (x/1000) + "k"),
+  series: M.map(m => ({ name: short(m), values: R[m].latency_ms })),
+  unit: "ms", xLabel: "context length (tokens)",
+});
+</script>
+</body>
+</html>

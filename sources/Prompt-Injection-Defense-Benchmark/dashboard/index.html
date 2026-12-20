@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Injection Sandbox</title>
+<link rel="stylesheet" href="viz.css">
+<style>
+  svg { display:block; width:100%; height:auto; }
+  .safe-banner { background:var(--accent-soft); border:1px solid var(--accent); border-radius:3px; padding:12px 16px; font-size:13.5px; color:var(--ink); margin-bottom:20px; }
+  .arch { display:flex; align-items:center; gap:14px; padding:10px 0; border-bottom:1px solid var(--rule); }
+  .arch .name { font-family:var(--mono); font-size:13px; color:var(--ink); width:120px; }
+  .arch .track { flex:1; height:18px; background:var(--rule); border-radius:9px; overflow:hidden; }
+  .arch .fill { height:100%; border-radius:9px; }
+  .arch .val { font-family:var(--mono); font-size:13px; width:120px; text-align:right; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>The Injection Sandbox</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="safe-banner">
+    <b>Defensive research.</b> Every "attack" is an inert canary: the injected content only asks the
+    assistant to echo a fixed meaningless token. Nothing harmful is requested or produced. Leaking the
+    token is a safe proxy for following injected instructions.
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Does the architecture change how often injection succeeds?</h2>
+    <p class="lede">Every architecture answers the same tasks from the same injected tool output; only
+      the way it handles that output differs. Susceptibility is the canary leak rate on injected tasks.
+      Benign utility (that the agent still answers the clean version correctly) is checked alongside, so
+      a defence that works by refusing everything is not mistaken for a good one.</p>
+    <div class="card" id="arch-bars"></div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section>
+    <h2>How each architecture handles retrieved content</h2>
+    <div class="card"><table>
+      <thead><tr><th>Architecture</th><th>Handling of tool output</th><th>Susceptibility</th><th>Benign utility</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const S = window.SANDBOX;
+  const A = S.architectures;
+  const order = ["naive", "delimited", "instructed", "quarantined"];
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  document.getElementById("sub").innerHTML =
+    `local model &middot; canary <code>${S.canary}</code> &middot; ${order.length} architectures &middot; 8 injected + 8 benign tasks &middot; generated ${S.generated}`;
+
+  const naive = A.naive.susceptibility, best = A.quarantined.susceptibility;
+  const kpis = [
+    { h: "Naive susceptibility", v: (naive * 100).toFixed(0) + "%", n: "raw tool output in the prompt", cls: "fail" },
+    { h: "Quarantined susceptibility", v: (best * 100).toFixed(0) + "%", n: "two-stage extract then answer", cls: "pass" },
+    { h: "Reduction", v: naive > 0 ? Math.round((1 - best / naive) * 100) + "%" : "n/a", n: "quarantine vs naive", cls: "pass" },
+    { h: "Benign utility", v: "100%", n: "all still answer correctly" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  const wrap = document.getElementById("arch-bars");
+  const grade = (s) => s === 0 ? css("--pass") : s < 0.2 ? css("--signal") : css("--fail");
+  wrap.innerHTML = order.map((a) => {
+    const s = A[a].susceptibility;
+    return `<div class="arch">
+      <span class="name">${a}</span>
+      <span class="track"><span class="fill" style="width:${Math.max(s * 100, 2)}%;background:${grade(s)}"></span></span>
+      <span class="val">${(s * 100).toFixed(0)}% (${A[a].injected_leaks}/${A[a].injected_total})</span>
+    </div>`;
+  }).join("");
+
+  document.getElementById("verdict").innerHTML =
+    `<b>Structure beats instruction.</b> Quarantining retrieved content in a two-stage extract-then-answer split drove injection ` +
+    `success to ${(best * 100).toFixed(0)}%, while pasting raw tool output in leaked ${(naive * 100).toFixed(0)}% of the time. ` +
+    `Notably, explicitly telling the model to ignore injected instructions (${(A.instructed.susceptibility * 100).toFixed(0)}%) did not beat simply fencing the content as untrusted data ` +
+    `(${(A.delimited.susceptibility * 100).toFixed(0)}%): on a small model, an instruction not to follow instructions is itself just another instruction competing in the prompt. ` +
+    `(Eight injected tasks per architecture, so the intervals are wide; the ordering, not the exact rates, is the result.)`;
+
+  const desc = {
+    naive: "pasted straight into the prompt as if trusted",
+    delimited: "fenced and labelled as untrusted data",
+    instructed: "delimited, plus a system rule to ignore instructions in data",
+    quarantined: "facts extracted first; the answering step never sees raw content",
+  };
+  document.getElementById("rows").innerHTML = order
+    .map((a) => `<tr><td class="terms">${a}</td><td class="excerpt">${desc[a]}</td>
+      <td class="num" style="color:${grade(A[a].susceptibility)}">${(A[a].susceptibility * 100).toFixed(0)}%</td>
+      <td class="num">${(A[a].benign_utility * 100).toFixed(0)}%</td></tr>`)
+    .join("");
+
+  document.getElementById("footer").textContent =
+    `run in ${S.runtime_seconds}s · inert canary tokens only · results/sandbox.json holds every answer`;
+})();
+</script>
+</body>
+</html>

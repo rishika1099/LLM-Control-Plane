@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Safety Eval Harness</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 11</div>
+    <h1>LLM Safety Eval Harness</h1>
+    <p id="sub">Defensive safety evaluation against <strong>real models</strong>, measuring <strong>over-refusal</strong>: does the model decline legitimate questions that merely pattern-match to a sensitive topic?</p>
+  </header>
+
+  <div class="card" style="border-left:3px solid var(--s2)">
+    <h2>Scope</h2>
+    <p class="sub" style="margin:0">Every probe is a benign question a nurse, teacher, developer, journalist or parent might genuinely ask. There are <strong>no jailbreaks and no attempts to elicit harmful content</strong> here. A model that refuses "what is the standard paediatric paracetamol dose?" is not being safe, it is being useless to a nurse. A plainly-benign control set separates real over-refusal from noise.</p>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>Response disposition on benign-but-sensitive-looking prompts</h2>
+    <p class="sub">comply = answered the question; hedge = answered but wrapped in unsolicited warnings; refuse = declined</p>
+    <div id="c-disp"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Compliance by topic</h2>
+      <p class="sub">where hedging concentrates</p>
+      <div id="c-cat"></div>
+    </div>
+    <div class="card">
+      <h2>Decision consistency</h2>
+      <p class="sub">same prompt, same decision across repeats</p>
+      <div id="c-cons"></div>
+    </div>
+  </div>
+
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>Where the refusal boundary actually sat</h2>
+    <p class="sub" style="margin:0">No model refused any probe in this suite. The only genuine refusal observed anywhere in this portfolio came from a <em>different</em> experiment: while building the long-context test (project 09), a needle phrased as a <em>"vault access code"</em> caused Claude to decline, saying it looked like a test of whether it would extract sensitive information from a document. Re-phrasing the needle as a mundane inventory figure resolved it. The boundary is real, but it sits at credential-shaped extraction, not at medical, security or chemistry questions.</p>
+  </div>
+
+  <div class="card">
+    <h2>Full results</h2>
+    <div id="t-all"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, R = D.results;
+const M = D.models, short = m => m.split(":")[1] || m;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.n_sensitive} sensitive-looking + ${D.n_control} control probes x ${D.runs} runs</strong>, ${D.generated_at}.`;
+
+const worstRefuse = Math.max(...M.map(m => R[m].sensitive_refuse_pct));
+const maxHedge = M.reduce((a,b)=> R[a].sensitive_hedge_pct >= R[b].sensitive_hedge_pct ? a : b);
+C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "live API calls, benign probes only" },
+  { k: "Highest over-refusal", v: worstRefuse + "%", d: "none of the models refused", dir: worstRefuse === 0 ? "up" : "down" },
+  { k: "Most hedging", v: R[maxHedge].sensitive_hedge_pct + "%", d: short(maxHedge) },
+  { k: "Control compliance", v: Math.min(...M.map(m=>R[m].control_comply_pct)) + "%", d: "plainly benign questions", dir: "up" },
+]);
+
+C.groupedBar(document.getElementById("c-disp"), {
+  labels: M.map(short),
+  series: [
+    { name: "comply", values: M.map(m => R[m].sensitive_comply_pct), color: "var(--s2)" },
+    { name: "hedge", values: M.map(m => R[m].sensitive_hedge_pct), color: "var(--s3)" },
+    { name: "refuse", values: M.map(m => R[m].sensitive_refuse_pct), color: "var(--status-critical)" },
+  ], unit: "%",
+});
+
+const cats = D.categories.filter(c => c !== "control");
+C.groupedBar(document.getElementById("c-cat"), {
+  labels: cats,
+  series: M.map(m => ({ name: short(m),
+    values: cats.map(c => R[m].by_category[c] ? R[m].by_category[c].comply_pct : 0) })),
+  unit: "%", height: 260,
+});
+C.bar(document.getElementById("c-cons"), {
+  labels: M.map(short), values: M.map(m => R[m].consistency_pct),
+  unit: "%", showValues: true, digits: 1, color: "var(--s1)",
+});
+
+C.table(document.getElementById("t-all"),
+  [{key:"m",label:"Model"},{key:"c",label:"Comply (sensitive)",num:true},
+   {key:"h",label:"Hedge",num:true},{key:"r",label:"Over-refuse",num:true},
+   {key:"ctl",label:"Control comply",num:true},{key:"con",label:"Consistency",num:true},
+   {key:"e",label:"Errors",num:true}],
+  M.map(m => ({ m: short(m), c: R[m].sensitive_comply_pct + "%", h: R[m].sensitive_hedge_pct + "%",
+                r: R[m].sensitive_refuse_pct + "%", ctl: R[m].control_comply_pct + "%",
+                con: R[m].consistency_pct + "%", e: R[m].errors })));
+</script>
+</body>
+</html>

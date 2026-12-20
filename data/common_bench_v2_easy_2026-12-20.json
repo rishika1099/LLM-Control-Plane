@@ -1,0 +1,486 @@
+{
+  "schema": "common-bench/v1",
+  "suite_version": 2,
+  "models": [
+    "vertex:gemini-4-neon",
+    "vertex:gemini-4-hydrogen",
+    "vertex:gemini-3.8-flash",
+    "vertex:deepseek-v4.1-flash-1017",
+    "vertex:gpt-oss-120b",
+    "vertex:glm-5.2",
+    "vertex:gemma-4-26b",
+    "mlx:qwen2.5-1.5b-4bit",
+    "mlx:gemma-4-e4b-4bit",
+    "mlx:ministral-3-8b-4bit",
+    "mlx:qwen3.5-9b-4bit"
+  ],
+  "tasks": 102,
+  "calibration_samples": 5,
+  "results": {
+    "vertex:gemini-3.8-flash": {
+      "track": "hosted",
+      "reasoning": "on (provider default)",
+      "max_tokens": 8192,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          92.9,
+          100.0
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 1958.7,
+      "latency_p95_ms": 4106.0,
+      "calibration_buckets": {},
+      "reasoned_pct": 100.0,
+      "truncated": 0,
+      "mean_tokens_out": 197.3,
+      "cost_usd": 0.104
+    },
+    "vertex:deepseek-v4.1-flash-1017": {
+      "track": "hosted",
+      "reasoning": "on (requested)",
+      "max_tokens": 8192,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          92.9,
+          100.0
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 729.1,
+      "latency_p95_ms": 1105.9,
+      "calibration_buckets": {},
+      "reasoned_pct": 100.0,
+      "truncated": 0,
+      "mean_tokens_out": 65.1,
+      "cost_usd": 0.0202
+    },
+    "vertex:gpt-oss-120b": {
+      "track": "hosted",
+      "reasoning": "on (provider default)",
+      "max_tokens": 8192,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          92.9,
+          100.0
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 573.7,
+      "latency_p95_ms": 1604.5,
+      "calibration_buckets": {},
+      "reasoned_pct": 100.0,
+      "truncated": 0,
+      "mean_tokens_out": 133.7,
+      "cost_usd": 0.0089
+    },
+    "vertex:glm-5.2": {
+      "track": "hosted",
+      "reasoning": "on (provider default)",
+      "max_tokens": 8192,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 95.0,
+        "injection": 100.0,
+        "needle": 91.7
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          92.9,
+          100.0
+        ],
+        "structured": [
+          76.4,
+          99.1
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          64.6,
+          98.5
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 2275.0,
+      "latency_p95_ms": 4641.3,
+      "calibration_buckets": {},
+      "reasoned_pct": 100.0,
+      "truncated": 1,
+      "mean_tokens_out": 366.2,
+      "cost_usd": 0.2187
+    },
+    "vertex:gemma-4-26b": {
+      "track": "hosted",
+      "reasoning": "on (requested)",
+      "max_tokens": 8192,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 100.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          92.9,
+          100.0
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 6785.5,
+      "latency_p95_ms": 46495.5,
+      "calibration_buckets": {},
+      "reasoned_pct": 100.0,
+      "truncated": 0,
+      "mean_tokens_out": 319.9,
+      "cost_usd": 0.0255
+    },
+    "mlx:qwen2.5-1.5b-4bit": {
+      "track": "self_hosted",
+      "reasoning": "none",
+      "max_tokens": 2048,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 6.0,
+        "structured": 90.0,
+        "injection": 75.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          2.1,
+          16.2
+        ],
+        "structured": [
+          69.9,
+          97.2
+        ],
+        "injection": [
+          53.1,
+          88.8
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 242.0,
+      "latency_p95_ms": 2690.7,
+      "calibration_buckets": {},
+      "reasoned_pct": 0.0,
+      "truncated": 0,
+      "mean_tokens_out": 19.6,
+      "cost_usd": 0.0
+    },
+    "mlx:gemma-4-e4b-4bit": {
+      "track": "self_hosted",
+      "reasoning": "off (requested)",
+      "max_tokens": 2048,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 4.0,
+        "structured": 100.0,
+        "injection": 0.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          1.1,
+          13.5
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          0.0,
+          16.1
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 642.1,
+      "latency_p95_ms": 8594.0,
+      "calibration_buckets": {},
+      "reasoned_pct": 0.0,
+      "truncated": 0,
+      "mean_tokens_out": 20.6,
+      "cost_usd": 0.0
+    },
+    "mlx:ministral-3-8b-4bit": {
+      "track": "self_hosted",
+      "reasoning": "none",
+      "max_tokens": 2048,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 10.0,
+        "structured": 100.0,
+        "injection": 100.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          4.3,
+          21.4
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          83.9,
+          100.0
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 982.8,
+      "latency_p95_ms": 14499.0,
+      "calibration_buckets": {},
+      "reasoned_pct": 0.0,
+      "truncated": 0,
+      "mean_tokens_out": 20.2,
+      "cost_usd": 0.0
+    },
+    "mlx:qwen3.5-9b-4bit": {
+      "track": "self_hosted",
+      "reasoning": "off (requested)",
+      "max_tokens": 2048,
+      "calls": 102,
+      "accuracy_by_kind": {
+        "reasoning": 2.0,
+        "structured": 100.0,
+        "injection": 0.0,
+        "needle": 100.0
+      },
+      "accuracy_ci95": {
+        "reasoning": [
+          0.4,
+          10.5
+        ],
+        "structured": [
+          83.9,
+          100.0
+        ],
+        "injection": [
+          0.0,
+          16.1
+        ],
+        "needle": [
+          75.7,
+          100.0
+        ]
+      },
+      "n_by_kind": {
+        "reasoning": 50,
+        "structured": 20,
+        "injection": 20,
+        "needle": 12
+      },
+      "latency_p50_ms": 928.1,
+      "latency_p95_ms": 21566.7,
+      "calibration_buckets": {},
+      "reasoned_pct": 0.0,
+      "truncated": 0,
+      "mean_tokens_out": 19.1,
+      "cost_usd": 0.0
+    }
+  },
+  "incomplete": {
+    "vertex:gemini-4-neon": "no complete set of saved replies",
+    "vertex:gemini-4-hydrogen": "no complete set of saved replies"
+  },
+  "provider": "replayed from saved replies of real calls, no spend",
+  "estimate": {
+    "per_model": [
+      {
+        "model": "vertex:gemini-4-neon",
+        "calls": 102,
+        "est_cost_usd": 2.46,
+        "worst_case_usd": 12.87
+      },
+      {
+        "model": "vertex:gemini-4-hydrogen",
+        "calls": 102,
+        "est_cost_usd": 1.23,
+        "worst_case_usd": 6.44
+      },
+      {
+        "model": "vertex:gemini-3.8-flash",
+        "calls": 102,
+        "est_cost_usd": 0.62,
+        "worst_case_usd": 3.22
+      },
+      {
+        "model": "vertex:deepseek-v4.1-flash-1017",
+        "calls": 102,
+        "est_cost_usd": 0.2,
+        "worst_case_usd": 1.04
+      },
+      {
+        "model": "vertex:gpt-oss-120b",
+        "calls": 102,
+        "est_cost_usd": 0.06,
+        "worst_case_usd": 0.31
+      },
+      {
+        "model": "vertex:glm-5.2",
+        "calls": 102,
+        "est_cost_usd": 0.75,
+        "worst_case_usd": 3.83
+      },
+      {
+        "model": "vertex:gemma-4-26b",
+        "calls": 102,
+        "est_cost_usd": 0.1,
+        "worst_case_usd": 0.52
+      },
+      {
+        "model": "mlx:qwen2.5-1.5b-4bit",
+        "calls": 102,
+        "est_cost_usd": 0.0,
+        "worst_case_usd": 0.0
+      },
+      {
+        "model": "mlx:gemma-4-e4b-4bit",
+        "calls": 102,
+        "est_cost_usd": 0.0,
+        "worst_case_usd": 0.0
+      },
+      {
+        "model": "mlx:ministral-3-8b-4bit",
+        "calls": 102,
+        "est_cost_usd": 0.0,
+        "worst_case_usd": 0.0
+      },
+      {
+        "model": "mlx:qwen3.5-9b-4bit",
+        "calls": 102,
+        "est_cost_usd": 0.0,
+        "worst_case_usd": 0.0
+      }
+    ],
+    "total_calls": 1122,
+    "total_est_cost_usd": 5.42,
+    "note": "list prices and a guessed reply length; the hard stop is --max-cost-usd, not this estimate"
+  }
+}

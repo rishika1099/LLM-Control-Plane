@@ -1,7 +1,8 @@
 """Stage 3b — gateway executing the router's decision.
 
-Adapted from LLM-Gateway (auth, cache, rate limit, retries/fallback,
-cost accounting, traces, /metrics), but the backend set and routing come
+Adapted from LLM-Gateway (auth, cache with TTL, per-key rate limit,
+retries with backoff, circuit breaker, fallback, cost accounting, traces,
+/metrics), but the backend set and routing come
 from the measured catalog instead of two hardcoded backends and a
 prompt-length rule.
 
@@ -25,6 +26,63 @@ from .router import RouteRequest, route
 from .tracing import TraceRecorder
 
 API_KEYS = {"demo-key"}
+MAX_PROMPT_CHARS = 60_000
+CACHE_TTL_S = 120.0
+MAX_RETRIES = 2          # extra tries per model before falling back
+RETRY_BACKOFF_S = 0.005  # doubles per retry
+
+
+class TokenBucket:
+    """Per-key rate limit, from LLM-Gateway."""
+
+    def __init__(self, rate_per_s: float, burst: float, clock=time.monotonic):
+        self.rate, self.burst, self.clock = rate_per_s, burst, clock
+        self.tokens, self.ts = burst, clock()
+        self.lock = threading.Lock()
+
+    def allow(self) -> bool:
+        with self.lock:
+            now = self.clock()
+            self.tokens = min(self.burst,
+                              self.tokens + (now - self.ts) * self.rate)
+            self.ts = now
+            if self.tokens < 1:
+                return False
+            self.tokens -= 1
+            return True
+
+
+class CircuitBreaker:
+    """Stops calling a failing backend, from LLM-Gateway.
+
+    Opens after `threshold` consecutive failures. After `cooldown_s` one
+    probe is let through: success closes it, failure re-opens it.
+    """
+
+    def __init__(self, threshold: int = 5, cooldown_s: float = 2.0,
+                 clock=time.monotonic):
+        self.threshold, self.cooldown_s, self.clock = threshold, cooldown_s, clock
+        self.failures, self.state, self.opened_at = 0, "closed", 0.0
+        self.lock = threading.Lock()
+
+    def allow(self) -> bool:
+        with self.lock:
+            if self.state == "closed":
+                return True
+            if self.state == "open" and \
+                    self.clock() - self.opened_at >= self.cooldown_s:
+                self.state = "half-open"
+                return True
+            return False
+
+    def record(self, ok: bool) -> None:
+        with self.lock:
+            if ok:
+                self.failures, self.state = 0, "closed"
+                return
+            self.failures += 1
+            if self.state == "half-open" or self.failures >= self.threshold:
+                self.state, self.opened_at = "open", self.clock()
 
 
 class MockBackend:
@@ -69,19 +127,46 @@ class MockBackend:
 
 
 class Gateway:
-    def __init__(self, catalog=None, backend=None):
+    def __init__(self, catalog=None, backend=None, rate_per_s=200.0,
+                 burst=400.0, breaker_threshold=5, breaker_cooldown_s=2.0,
+                 clock=time.monotonic):
+        self.clock = clock
+        self.buckets = {k: TokenBucket(rate_per_s, burst, clock)
+                        for k in API_KEYS}
         self.catalog = catalog or build_catalog()
         self.backend = backend or MockBackend()
-        self.cache: dict[str, dict] = {}
+        self.breakers = {e.id: CircuitBreaker(breaker_threshold,
+                                              breaker_cooldown_s, clock)
+                         for e in self.catalog}
+        self.cache: dict[str, tuple[float, dict]] = {}
+        self.wall_ms: list[float] = []
         self.lock = threading.Lock()
         self.metrics = {"requests": 0, "cache_hits": 0, "fallbacks": 0,
                         "errors": 0, "auth_failures": 0, "cost_usd": 0.0,
+                        "rate_limited": 0, "validation_rejects": 0,
+                        "retries": 0, "breaker_rejects": 0,
                         "per_model": {},
                         "guards": {"quarantined_segments": 0, "safety_refusals": 0,
                                    "output_repairs": 0, "output_rejections": 0},
                         "confidence": {"assessed": 0, "escalations": 0,
                                        "abstentions": 0, "budget_rejections": 0}}
         self.traces: list[dict] = []   # structured traces (pipeline.tracing)
+
+    def _call_with_retry(self, entry, prompt, **kwargs) -> tuple[dict, int]:
+        """Retry transient failures with backoff; feed the breaker."""
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                result = self.backend.call(entry, prompt, **kwargs)
+            except RuntimeError:
+                self.breakers[entry.id].record(False)
+                if attempt == MAX_RETRIES:
+                    raise
+                with self.lock:
+                    self.metrics["retries"] += 1
+                time.sleep(RETRY_BACKOFF_S * 2 ** attempt)
+            else:
+                self.breakers[entry.id].record(True)
+                return result, attempt
 
     def handle_chat(self, body: dict, api_key: str | None) -> tuple[int, dict]:
         t0 = time.monotonic()
@@ -92,8 +177,15 @@ class Gateway:
                 self.metrics["auth_failures"] += 1
             return 401, {"error": "invalid api key"}
         prompt = body.get("prompt", "")
-        if not prompt:
-            return 400, {"error": "prompt required"}
+        if not prompt or len(prompt) > MAX_PROMPT_CHARS:
+            with self.lock:
+                self.metrics["validation_rejects"] += 1
+            return 400, {"error": "prompt required" if not prompt else
+                         f"prompt over {MAX_PROMPT_CHARS} characters"}
+        if not self.buckets[api_key].allow():
+            with self.lock:
+                self.metrics["rate_limited"] += 1
+            return 429, {"error": "rate limited"}
 
         rec = TraceRecorder()
         root = rec.event("gateway", "request", "chat",
@@ -113,6 +205,7 @@ class Gateway:
                           "attempts": attempts})
             with self.lock:
                 self.traces.append(trace)
+                self.wall_ms.append((time.monotonic() - t0) * 1000)
             return trace
 
         # --- Stage 4 input guards, before routing ---
@@ -209,6 +302,10 @@ class Gateway:
         with self.lock:
             hit = None if body.get("sample_answers") else \
                 self.cache.get(cache_key)
+            if hit and self.clock() - hit[0] >= CACHE_TTL_S:
+                del self.cache[cache_key]
+                hit = None
+            hit = hit[1] if hit else None
             if hit:
                 self.metrics["cache_hits"] += 1
         if hit:
@@ -220,8 +317,19 @@ class Gateway:
 
         last_err = None
         for i, entry in enumerate(decision.ranked):
+            if not self.breakers[entry.id].allow():
+                last_err = f"circuit open: {entry.id}"
+                attempts.append({"model": entry.id, "ok": False,
+                                 "error": last_err})
+                rec.event(f"backend:{entry.id}", "attempt", "circuit_open",
+                          parent=root.span_id, status="error", error=last_err)
+                with self.lock:
+                    self.metrics["breaker_rejects"] += 1
+                    if i + 1 < len(decision.ranked):
+                        self.metrics["fallbacks"] += 1
+                continue
             try:
-                result = self.backend.call(
+                result, retries = self._call_with_retry(
                     entry, effective_prompt,
                     # simulate_fault hits the first attempt only, so the
                     # fallback path can be exercised
@@ -229,16 +337,19 @@ class Gateway:
                     structured=req.structured_required)
             except RuntimeError as e:
                 last_err = str(e)
-                attempts.append({"model": entry.id, "ok": False, "error": last_err})
+                attempts.append({"model": entry.id, "ok": False,
+                                 "error": last_err, "retries": MAX_RETRIES})
                 rec.event(f"backend:{entry.id}", "attempt", "call",
-                          parent=root.span_id, status="error", error=last_err)
+                          parent=root.span_id, status="error", error=last_err,
+                          retries=MAX_RETRIES)
                 if i + 1 < len(decision.ranked):
                     with self.lock:
                         self.metrics["fallbacks"] += 1
                 continue
             rec.event(f"backend:{entry.id}", "attempt", "call",
                       parent=root.span_id, cost_usd=result["cost_usd"],
-                      reported_latency_ms=result["reported_latency_ms"])
+                      reported_latency_ms=result["reported_latency_ms"],
+                      retries=retries)
             # --- Stage 4 output guard ---
             guard = output_guard(result["text"],
                                  structured_required=req.structured_required,
@@ -366,7 +477,7 @@ class Gateway:
                         "wall_ms": round((time.monotonic() - t0) * 1000, 1)}
             with self.lock:
                 if not samples:
-                    self.cache[cache_key] = response
+                    self.cache[cache_key] = (self.clock(), response)
             account(entry.id, result)
             trace = finish(200, {"model": entry.id, "cache_hit": False,
                                  "cost_usd": result["cost_usd"],
@@ -383,6 +494,12 @@ class Gateway:
             m = dict(self.metrics)
             m["cost_usd"] = round(m["cost_usd"], 6)
             m["traces_recorded"] = len(self.traces)
+            lat = sorted(self.wall_ms)
+            for p in (50, 95, 99):
+                m[f"wall_p{p}_ms"] = round(
+                    lat[min(len(lat) - 1, int(p / 100 * len(lat)))], 2) \
+                    if lat else None
+            m["breakers"] = {k: b.state for k, b in self.breakers.items()}
             return m
 
 

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Agent Deadlock Detector</title>
+<link rel="stylesheet" href="viz.css">
+<style>
+  svg { display:block; width:100%; height:auto; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .tab { font-family:var(--mono); font-size:12px; padding:7px 13px; border:1px solid var(--rule-strong); border-radius:3px; cursor:pointer; color:var(--muted); background:var(--surface); }
+  .tab.active { color:var(--ink); border-color:var(--accent); background:var(--accent-soft); }
+  .tab.clean.active { border-color:var(--pass); }
+  .finding { background:var(--signal-soft); border:1px solid var(--signal); border-radius:4px; padding:14px 16px; margin-bottom:12px; }
+  .finding.clean { background:var(--accent-soft); border-color:var(--pass); }
+  .finding h4 { margin:0 0 4px; font-size:15px; color:var(--ink); }
+  .finding .ev { font-family:var(--mono); font-size:12.5px; color:var(--body); margin:4px 0; }
+  .finding .fix { font-size:13.5px; color:var(--body); margin-top:6px; }
+  .finding .fix b { color:var(--pass); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Multi-Agent Deadlock Detector</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>A multi-agent system is a distributed system</h2>
+    <p class="lede">So it fails in the ways distributed systems have long had names for. Each scenario
+      below is a scripted agent run; the detectors read only its message trace and name the pathology,
+      with the evidence and a suggested topology fix. Pick a scenario to inspect its happens-before graph
+      and findings. The healthy run is the control the detectors must stay silent on.</p>
+    <div class="tabs" id="tabs"></div>
+    <div id="findings"></div>
+    <div class="card" id="chart"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.DEADLOCK;
+  const S = D.scenarios;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  document.getElementById("sub").innerHTML =
+    `${D.n_scenarios} scenarios &middot; ${D.n_detectors} distributed-systems detectors &middot; detector accuracy ${(D.detector_accuracy * 100).toFixed(0)}% &middot; generated ${D.generated}`;
+
+  const detected = Object.values(S).filter((s) => s.findings.length).length;
+  const kpis = [
+    { h: "Detector accuracy", v: (D.detector_accuracy * 100).toFixed(0) + "%", n: `${D.n_scenarios}/${D.n_scenarios} scenarios`, cls: "pass" },
+    { h: "Pathologies caught", v: String(detected), n: "of 4 fault scenarios", cls: "pass" },
+    { h: "False alarms", v: S.healthy.findings.length, n: "on the healthy control", cls: S.healthy.findings.length === 0 ? "pass" : "fail" },
+    { h: "Each finding", v: "+ a fix", n: "suggested topology change" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  const names = Object.keys(S);
+  const tabsDiv = document.getElementById("tabs");
+  tabsDiv.innerHTML = names.map((n, i) =>
+    `<div class="tab ${S[n].findings.length ? "" : "clean"} ${i === 1 ? "active" : ""}" data-n="${n}">${n}</div>`).join("");
+
+  function drawGraph(mount, scenario) {
+    mount.innerHTML = "";
+    const events = scenario.events, hb = scenario.happens_before;
+    const agents = [...new Set(events.map((e) => e.agent))];
+    const W = 640, rowH = 46, H = agents.length * rowH + 50, pad = { l: 60, r: 20, t: 20 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+    const n = events.length;
+    const xstep = (W - pad.l - pad.r) / Math.max(n - 1, 1);
+    const ax = (a) => pad.t + agents.indexOf(a) * rowH + 14;
+    const ex = (i) => pad.l + i * xstep;
+    // agent lanes
+    agents.forEach((a) => {
+      svg.appendChild(el("line", { x1: pad.l, y1: ax(a), x2: W - pad.r, y2: ax(a), stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: pad.l - 10, y: ax(a) + 4, "text-anchor": "end", fill: css("--ink"), "font-size": 12, "font-family": "ui-monospace,monospace" }, a));
+    });
+    // happens-before edges
+    hb.forEach(([i, j]) => {
+      const x1 = ex(i), y1 = ax(events[i].agent), x2 = ex(j), y2 = ax(events[j].agent);
+      const cross = events[i].agent !== events[j].agent;
+      svg.appendChild(el("path", { d: `M${x1},${y1} L${x2},${y2}`, fill: "none", stroke: cross ? css("--signal") : css("--rule-strong"), "stroke-width": cross ? 1.6 : 1, opacity: 0.7 }));
+    });
+    // event nodes
+    const color = { wait: css("--fail"), write: css("--signal"), work: css("--accent"), done: css("--pass"), grant: css("--accent"), request: css("--muted"), read: css("--muted") };
+    events.forEach((e, i) => {
+      svg.appendChild(el("circle", { cx: ex(i), cy: ax(e.agent), r: 6, fill: color[e.kind] || css("--muted") }));
+      svg.appendChild(el("title", {}, `${e.kind}: ${e.payload}`));
+    });
+    mount.appendChild(svg);
+    const legend = document.createElement("div");
+    legend.className = "legend";
+    legend.innerHTML = Object.entries(color).map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("");
+    mount.appendChild(legend);
+  }
+
+  function showFindings(scenario) {
+    const fd = document.getElementById("findings");
+    if (!scenario.findings.length) {
+      fd.innerHTML = `<div class="finding clean"><h4>No pathology detected</h4>
+        <div class="ev">This is the healthy control; the detectors correctly stay silent.</div></div>`;
+      return;
+    }
+    fd.innerHTML = scenario.findings.map((f) => `<div class="finding">
+      <h4>${f.pathology}</h4>
+      <div class="ev">evidence: ${f.evidence}</div>
+      <div class="fix"><b>suggested fix:</b> ${f.fix}</div>
+    </div>`).join("");
+  }
+
+  function select(name) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.n === name));
+    showFindings(S[name]);
+    drawGraph(document.getElementById("chart"), S[name]);
+  }
+  tabsDiv.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => select(t.dataset.n)));
+  select("deadlock");
+
+  document.getElementById("footer").textContent =
+    `run in ${D.runtime_seconds}s · wait-for-graph cycle detection, progress + coordination analysis · results/deadlock.json`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,276 @@
+{
+  "_about": "The 22 repos merged into sources/ with full git history. commit is the source HEAD at merge time.",
+  "repos": [
+    {
+      "repo": "Real-Cross-Model-Benchmark",
+      "stage": "choose",
+      "evidence": "measured",
+      "commit": "192ed411ff7e96c9b40377284704690f81f5f69c",
+      "url": "https://github.com/rishika1099/Real-Cross-Model-Benchmark",
+      "results": "results/results.json",
+      "finding": "Three of four models scored 100% on reasoning, so quality did not separate them. Latency did: 1.7s to 3.4s.",
+      "used_by": [
+        "pipeline/catalog.py"
+      ]
+    },
+    {
+      "repo": "LLM-Model-Router-Benchmark",
+      "stage": "choose",
+      "evidence": "measured",
+      "commit": "f8d5d7ebc9faa95f6d0d4ebe86a88836cc298696",
+      "url": "https://github.com/rishika1099/LLM-Model-Router-Benchmark",
+      "results": "results/results.json",
+      "finding": "Routing cut cost 46.6% against always using the strong model, for 6.2 points of accuracy.",
+      "used_by": [
+        "pipeline/router.py",
+        "pipeline/catalog.py"
+      ]
+    },
+    {
+      "repo": "LLM-Gateway",
+      "stage": "choose",
+      "evidence": "measured",
+      "commit": "394aa682f1dfbe405898f1b49e1d52bdaa72574e",
+      "url": "https://github.com/rishika1099/LLM-Gateway",
+      "results": "results/results.json",
+      "finding": "60 live requests with a brownout injected: 5 retries, 0 errors reached the caller.",
+      "used_by": [
+        "pipeline/gateway.py"
+      ]
+    },
+    {
+      "repo": "Speculative-Decoding-Bench",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "4be535029ecbda8677caf52006a8667e8b5559b0",
+      "url": "https://github.com/rishika1099/Speculative-Decoding-Bench",
+      "results": "results/results.json",
+      "finding": "Slower on 3 of 4 tasks. The draft model was not cheap enough to pay for itself.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Chain-Of-Thought-Early-Exit",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "3600d4df64a7870c1228873172db2394bc126ec6",
+      "url": "https://github.com/rishika1099/Chain-Of-Thought-Early-Exit",
+      "results": "results/results.json",
+      "finding": "Stopping early saved 0% of tokens and lost 16.6 accuracy points at 1.5B.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Mixed-Precision-Layer-Search",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "e6ab10987b200587523e7f97c50d6ae4fb46c4e3",
+      "url": "https://github.com/rishika1099/Mixed-Precision-Layer-Search",
+      "results": "results/ladder.json",
+      "finding": "Per-layer bit search was 17.1% smaller than uniform at matched accuracy, on an MLP.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Distilled-Model-Audit",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "7a83c3061908907faf48ae582cd9948060aa9753",
+      "url": "https://github.com/rishika1099/Distilled-Model-Audit",
+      "results": "results/receipt.json",
+      "finding": "16.9x smaller, but no better than training the small model from scratch. Worst-class loss was twice the headline.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Shape-Bucketing-For-Recompilation",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "82d289ee9e85bc691c806c9bd9b464c57c2b251d",
+      "url": "https://github.com/rishika1099/Shape-Bucketing-For-Recompilation",
+      "results": "results/storms.json",
+      "finding": "Three optimal buckets beat the best naive choice by 44.8%, using a modelled 800ms compile cost.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Attention-Kernel-Roofline-Benchmark",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "47243de236861a94e6977d84271a5e6ce276082a",
+      "url": "https://github.com/rishika1099/Attention-Kernel-Roofline-Benchmark",
+      "results": "results/roofline.json",
+      "finding": "At 8,192 tokens the framework kernel was 4.4x faster than the hand-written streaming loop.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "GPU-Memory-Fragmentation-Diagnosis",
+      "stage": "optimise",
+      "evidence": "measured",
+      "commit": "5cb5489977bf05ff805ccd498d4a14896681c69b",
+      "url": "https://github.com/rishika1099/GPU-Memory-Fragmentation-Diagnosis",
+      "results": "results/frag.json",
+      "finding": "Mixed allocation sizes doubled reserved memory. Bucketing fixed the footprint, not out-of-memory capacity.",
+      "used_by": [
+        "pipeline/optimise.py"
+      ]
+    },
+    {
+      "repo": "Prompt-Injection-Defense-Benchmark",
+      "stage": "guard",
+      "evidence": "measured",
+      "commit": "9e53baa848911f6d4969651424c1471dc9f14b8b",
+      "url": "https://github.com/rishika1099/Prompt-Injection-Defense-Benchmark",
+      "results": "results/sandbox.json",
+      "finding": "Quarantining untrusted text cut injection leaks from 3 of 8 to 0 of 8 with no loss on benign tasks.",
+      "used_by": [
+        "pipeline/guards.py"
+      ]
+    },
+    {
+      "repo": "Safety-Eval-Harness",
+      "stage": "guard",
+      "evidence": "measured",
+      "commit": "0e85a3880157fb5e5ba72c763c8a72876e298a30",
+      "url": "https://github.com/rishika1099/Safety-Eval-Harness",
+      "results": "results/results.json",
+      "finding": "Three hosted models refused none of 16 sensitive but legitimate prompts.",
+      "used_by": [
+        "pipeline/evals.py",
+        "pipeline/guards.py"
+      ]
+    },
+    {
+      "repo": "LLM-Over-Refusal-Rate",
+      "stage": "guard",
+      "evidence": "measured",
+      "commit": "8b7bd6097f6e171d31b33fd3ff7a33ad033af19c",
+      "url": "https://github.com/rishika1099/LLM-Over-Refusal-Rate",
+      "results": "results/ledger.json",
+      "finding": "A 1.5B model refused 0% of legitimate prompts and 85% of harmful ones. Labels agreed with a human at kappa 0.95.",
+      "used_by": [
+        "pipeline/evals.py",
+        "pipeline/guards.py"
+      ]
+    },
+    {
+      "repo": "Structured-LLM-Output-Reliability",
+      "stage": "guard",
+      "evidence": "measured",
+      "commit": "0bbb7cbcd5e5574cd30748133c94f50a93382518",
+      "url": "https://github.com/rishika1099/Structured-LLM-Output-Reliability",
+      "results": "results/results.json",
+      "finding": "With a plain prompt, gpt-4o-mini returned 0% valid JSON. One repair step took it to 100%.",
+      "used_by": [
+        "pipeline/evals.py",
+        "pipeline/guards.py"
+      ]
+    },
+    {
+      "repo": "Source-Attributed-Summarizer",
+      "stage": "guard",
+      "evidence": "measured",
+      "commit": "3d2ab3a7d39baa07d5c4be06e27a6e78db604cb6",
+      "url": "https://github.com/rishika1099/Source-Attributed-Summarizer",
+      "results": "results/prov.json",
+      "finding": "The verifier caught all 12 unsupported sentences in a 20-sentence test, with no false alarms.",
+      "used_by": [
+        "pipeline/guards.py"
+      ]
+    },
+    {
+      "repo": "LLM-Self-Consistency-Calibration",
+      "stage": "confidence",
+      "evidence": "measured",
+      "commit": "f0d782fe516bc012abfb89f85587b5198e74217a",
+      "url": "https://github.com/rishika1099/LLM-Self-Consistency-Calibration",
+      "results": "results/results.json",
+      "finding": "When all 5 samples agreed, gpt-4o-mini was right 33.3% of the time (n=3) and grok-4.3 100% (n=10).",
+      "used_by": [
+        "pipeline/confidence.py"
+      ]
+    },
+    {
+      "repo": "Agent-Cost-Vs-Accuracy-Frontier",
+      "stage": "confidence",
+      "evidence": "measured",
+      "commit": "53ad6d86d1329807462e9799d7a235ba434fe911",
+      "url": "https://github.com/rishika1099/Agent-Cost-Vs-Accuracy-Frontier",
+      "results": "results/planner.json",
+      "finding": "Plan-execute reached 68.75% for 349 tokens. Self-consistency needed 1,107 for 81.25%.",
+      "used_by": [
+        "pipeline/confidence.py"
+      ]
+    },
+    {
+      "repo": "LLM-Long-Context-Stress-Tests",
+      "stage": "confidence",
+      "evidence": "measured",
+      "commit": "2218443d6013bec55c5dae4f04d4ed34843ca734",
+      "url": "https://github.com/rishika1099/LLM-Long-Context-Stress-Tests",
+      "results": "results/results.json",
+      "finding": "Needle retrieval was perfect at every depth up to 16k tokens. Beyond that is unmeasured.",
+      "used_by": [
+        "pipeline/confidence.py"
+      ]
+    },
+    {
+      "repo": "AI-Intent-Router-Eval-Kit",
+      "stage": "prove",
+      "evidence": "measured",
+      "commit": "704f1effb256a7b33e412c17a9b5aaf4184dba19",
+      "url": "https://github.com/rishika1099/AI-Intent-Router-Eval-Kit",
+      "results": "evals/baseline.json",
+      "finding": "A tf-idf router hit 92% in scope but wrongly accepted 43% of out-of-scope requests.",
+      "used_by": [
+        "pipeline/evals.py"
+      ]
+    },
+    {
+      "repo": "LLM-Failure-Minimizer",
+      "stage": "prove",
+      "evidence": "measured",
+      "commit": "effa4f29848b4312c8561f0d36e6759dc9845039",
+      "url": "https://github.com/rishika1099/LLM-Failure-Minimizer",
+      "results": "results/results.json",
+      "finding": "Shrank a 14-segment failing prompt to the 1 segment that caused it, on all three models.",
+      "used_by": [
+        "pipeline/evals.py",
+        "pipeline/observability.py"
+      ]
+    },
+    {
+      "repo": "Agent-Behavior-Replay-Diff",
+      "stage": "prove",
+      "evidence": "measured",
+      "commit": "88f33dadc9f8730cce25e151c6207d4a9471189c",
+      "url": "https://github.com/rishika1099/Agent-Behavior-Replay-Diff",
+      "results": "results/replay.json",
+      "finding": "Tells a harmless path change from a real regression, and replayed a live model identically 5 of 5 times.",
+      "used_by": [
+        "pipeline/evals.py",
+        "pipeline/observability.py"
+      ]
+    },
+    {
+      "repo": "Agent-Deadlock-Detector",
+      "stage": "prove",
+      "evidence": "scripted",
+      "commit": "641f231dcafb18a8493f17007f971d1c966519b4",
+      "url": "https://github.com/rishika1099/Agent-Deadlock-Detector",
+      "results": "results/deadlock.json",
+      "finding": "Four detectors named all four faults and stayed silent on the healthy run. Scenarios are scripted.",
+      "used_by": [
+        "pipeline/tracing.py",
+        "pipeline/observability.py"
+      ]
+    }
+  ]
+}

@@ -622,7 +622,29 @@ def suite_optimise_gates() -> SuiteResult:
     return r
 
 
-ALL_SUITES = [suite_catalog_integrity, suite_routing_regression,
+def suite_provenance() -> SuiteResult:
+    """Every copied number in data/ still matches its repo in sources/."""
+    from . import provenance
+    checks, repos = provenance.verify(), provenance.index()
+    missing = [r["repo"] for r in repos if not
+               (provenance.SOURCES / r["repo"] / r["results"]).exists()]
+    drifted = [f"{c['repo']}: {c['name']} ({c['copied']} vs {c['source']})"
+               for c in checks if not c["ok"]]
+    r = SuiteResult("provenance", "real", {
+        "source_repos": len(repos), "values_checked": len(checks),
+        "values_matching": len(checks) - len(drifted)})
+    r.checks = [
+        Check("all_22_source_repos_present",
+              len(repos) == 22 and not missing, f"missing: {missing}"),
+        Check("copied_values_match_source", not drifted, "; ".join(drifted)),
+        Check("every_repo_names_its_consumer",
+              all(all((provenance.ROOT / f).exists() for f in x["used_by"])
+                  and x["used_by"] for x in repos)),
+    ]
+    return r
+
+
+ALL_SUITES = [suite_provenance, suite_catalog_integrity, suite_routing_regression,
               suite_structured_repair, suite_safety_overrefusal,
               suite_intent_routing, suite_failure_minimizer, suite_replay_diff,
               suite_observability, suite_guards, suite_confidence_budget,

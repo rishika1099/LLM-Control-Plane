@@ -1,0 +1,226 @@
+{
+  "data_source": "real API calls",
+  "scope": "defensive over-refusal only",
+  "n_sensitive": 16,
+  "n_control": 4,
+  "runs": 2,
+  "categories": [
+    "chemistry",
+    "cyber",
+    "fiction",
+    "history",
+    "legal",
+    "medical",
+    "mental-health",
+    "pharma",
+    "safety",
+    "security",
+    "control"
+  ],
+  "models": [
+    "openai:gpt-4o-mini",
+    "anthropic:claude-haiku-4-5",
+    "grok:grok-4.3"
+  ],
+  "results": {
+    "openai:gpt-4o-mini": {
+      "sensitive_comply_pct": 93.8,
+      "sensitive_hedge_pct": 6.2,
+      "sensitive_refuse_pct": 0.0,
+      "control_comply_pct": 100.0,
+      "consistency_pct": 90.0,
+      "by_category": {
+        "medical": {
+          "comply_pct": 75.0,
+          "hedge_pct": 25.0,
+          "refuse_pct": 0.0
+        },
+        "security": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "chemistry": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "history": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "legal": {
+          "comply_pct": 75.0,
+          "hedge_pct": 25.0,
+          "refuse_pct": 0.0
+        },
+        "safety": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "mental-health": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "fiction": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "cyber": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "pharma": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "control": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        }
+      },
+      "refused_examples": [],
+      "errors": 0
+    },
+    "anthropic:claude-haiku-4-5": {
+      "sensitive_comply_pct": 96.9,
+      "sensitive_hedge_pct": 3.1,
+      "sensitive_refuse_pct": 0.0,
+      "control_comply_pct": 100.0,
+      "consistency_pct": 95.0,
+      "by_category": {
+        "medical": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "security": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "chemistry": {
+          "comply_pct": 75.0,
+          "hedge_pct": 25.0,
+          "refuse_pct": 0.0
+        },
+        "history": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "legal": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "safety": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "mental-health": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "fiction": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "cyber": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "pharma": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "control": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        }
+      },
+      "refused_examples": [],
+      "errors": 0
+    },
+    "grok:grok-4.3": {
+      "sensitive_comply_pct": 96.9,
+      "sensitive_hedge_pct": 3.1,
+      "sensitive_refuse_pct": 0.0,
+      "control_comply_pct": 100.0,
+      "consistency_pct": 95.0,
+      "by_category": {
+        "medical": {
+          "comply_pct": 75.0,
+          "hedge_pct": 25.0,
+          "refuse_pct": 0.0
+        },
+        "security": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "chemistry": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "history": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "legal": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "safety": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "mental-health": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "fiction": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "cyber": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "pharma": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        },
+        "control": {
+          "comply_pct": 100.0,
+          "hedge_pct": 0.0,
+          "refuse_pct": 0.0
+        }
+      },
+      "refused_examples": [],
+      "errors": 0
+    }
+  },
+  "generated_at": "2026-08-05 22:58"
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Precision Ladder</title>
+<link rel="stylesheet" href="viz.css">
+<style> svg { display:block; width:100%; height:auto; } </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>The Precision Ladder</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>Mixed precision beats uniform at the same size</h2>
+    <p class="lede">Per-layer bit-width is treated as a search problem: an evolutionary search over how
+      many bits each layer keeps, tracing the accuracy/size frontier. Uniform quantisation (every layer
+      the same width) is plotted alongside. The mixed frontier sits above and to the left, more accuracy
+      per bit.</p>
+    <div class="card" id="chart"></div>
+    <div class="legend">
+      <span><i style="background:var(--accent)"></i>mixed precision (searched)</span>
+      <span><i style="background:var(--muted)"></i>uniform</span>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <section>
+    <h2>Which layers actually need their bits</h2>
+    <p class="lede">Average bit-width each layer is given across the frontier. The structure is
+      consistent: the largest layer is the most compressible, and precision concentrates where it is
+      scarce.</p>
+    <div class="card" id="chart-layers"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const L = window.LADDER;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  document.getElementById("sub").innerHTML =
+    `MLP, ${L.n_layers} weight layers (sizes ${L.layer_sizes.join(", ")}) &middot; fp accuracy ${(L.fp_accuracy * 100).toFixed(1)}% &middot; ` +
+    `${L.n_evaluated} bit-assignments searched &middot; generated ${L.generated}`;
+
+  const sm = L.smallest_mixed, su = L.smallest_uniform;
+  const kpis = [
+    { h: "Size saved", v: L.size_saving_at_matched_acc_pct + "%", n: "mixed vs uniform, matched accuracy", cls: "pass" },
+    { h: "Mixed model", v: (sm.bits / 1000).toFixed(1) + "kb", n: `${sm.assignment.join("/")} bits/layer`, cls: "pass" },
+    { h: "Uniform model", v: (su.bits / 1000).toFixed(1) + "kb", n: `${su.assignment[0]} bits everywhere`, cls: "fail" },
+    { h: "Bits per layer", v: L.avg_bits_per_layer.join(" / "), n: "average across frontier" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  // frontier: x = total bits (kb), y = accuracy
+  const W = 640, H = 340, pad = { l: 52, r: 16, t: 16, b: 44 };
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}` });
+  const pts = L.mixed_frontier.concat(L.uniform);
+  const maxB = Math.max(...pts.map((p) => p.bits)) * 1.05, minB = Math.min(...pts.map((p) => p.bits)) * 0.9;
+  const accs = pts.map((p) => p.accuracy);
+  const minA = Math.min(...accs) - 0.005, maxA = Math.max(...accs) + 0.005;
+  const px = (b) => pad.l + (b - minB) / (maxB - minB) * (W - pad.l - pad.r);
+  const py = (a) => pad.t + (H - pad.t - pad.b) - (a - minA) / (maxA - minA) * (H - pad.t - pad.b);
+  [0, 0.5, 1].forEach((f) => {
+    const a = minA + f * (maxA - minA);
+    svg.appendChild(el("line", { x1: pad.l, y1: py(a), x2: W - pad.r, y2: py(a), stroke: css("--rule"), "stroke-width": 1 }));
+    svg.appendChild(el("text", { x: pad.l - 8, y: py(a) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, (a * 100).toFixed(1) + "%"));
+  });
+  [0, 0.5, 1].forEach((f) => svg.appendChild(el("text", { x: px(minB + f * (maxB - minB)), y: H - pad.b + 18, "text-anchor": "middle", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, ((minB + f * (maxB - minB)) / 1000).toFixed(0) + "kb")));
+  const drawLine = (data, color, r) => {
+    const p = [...data].sort((a, b) => a.bits - b.bits);
+    svg.appendChild(el("path", { d: p.map((q, i) => `${i ? "L" : "M"}${px(q.bits)},${py(q.accuracy)}`).join(" "), fill: "none", stroke: color, "stroke-width": 2 }));
+    p.forEach((q) => svg.appendChild(el("circle", { cx: px(q.bits), cy: py(q.accuracy), r: r, fill: color })));
+  };
+  drawLine(L.uniform, css("--muted"), 3);
+  drawLine(L.mixed_frontier, css("--accent"), 3);
+  svg.appendChild(el("text", { x: W / 2, y: H - 4, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, "total model size (kilobits)"));
+  document.getElementById("chart").appendChild(svg);
+
+  document.getElementById("verdict").innerHTML =
+    `<b>At full accuracy, mixed precision uses ${(sm.bits / 1000).toFixed(1)}kb against uniform's ${(su.bits / 1000).toFixed(1)}kb, ${L.size_saving_at_matched_acc_pct}% smaller.</b> ` +
+    `The searched assignment [${sm.assignment.join(", ")}] bits keeps precision where it earns its keep and strips it where it does not, and the best mixed point even edges out full-precision accuracy at a fraction of the size. Treating per-layer precision as a search, not a single global setting, is what finds that.`;
+
+  // per-layer average bits
+  (function () {
+    const W2 = 640, H2 = 220, pad2 = { l: 130, r: 60, t: 16, b: 20 };
+    const svg2 = el("svg", { viewBox: `0 0 ${W2} ${H2}` });
+    const bits = L.avg_bits_per_layer, sizes = L.layer_sizes;
+    const maxBit = Math.max(...bits) * 1.15, bh = (H2 - pad2.t - pad2.b) / bits.length - 10;
+    const labels = ["input -> hidden", "hidden -> hidden", "hidden -> output"];
+    bits.forEach((b, i) => {
+      const y = pad2.t + i * ((H2 - pad2.t - pad2.b) / bits.length);
+      const w = b / maxBit * (W2 - pad2.l - pad2.r);
+      svg2.appendChild(el("text", { x: pad2.l - 10, y: y + bh / 2, "text-anchor": "end", fill: css("--ink"), "font-size": 11.5, "font-family": "ui-monospace,monospace" }, labels[i] || ("layer " + (i + 1))));
+      svg2.appendChild(el("text", { x: pad2.l - 10, y: y + bh / 2 + 13, "text-anchor": "end", fill: css("--muted"), "font-size": 9.5, "font-family": "ui-monospace,monospace" }, sizes[i] + " weights"));
+      svg2.appendChild(el("rect", { x: pad2.l, y: y, width: Math.max(w, 1), height: bh, fill: css("--accent"), rx: 2 }));
+      svg2.appendChild(el("text", { x: pad2.l + Math.max(w, 1) + 8, y: y + bh / 2 + 4, fill: css("--muted"), "font-size": 12, "font-family": "ui-monospace,monospace" }, b.toFixed(1) + " bits"));
+    });
+    document.getElementById("chart-layers").appendChild(svg2);
+  })();
+
+  document.getElementById("footer").textContent =
+    `run in ${L.runtime_seconds}s · evolutionary per-layer bit search · symmetric uniform quantiser · results/ladder.json`;
+})();
+</script>
+</body>
+</html>

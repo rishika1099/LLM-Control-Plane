@@ -48,21 +48,23 @@ class CommonBenchTests(unittest.TestCase):
                                   transport=fake_transport)
         task = build_tasks(n_reasoning=1, n_structured=0,
                            n_injection=0, n_needle=0)[0]
-        for model in COMMON_MODELS[:7]:
+        hosted = [m for m in COMMON_MODELS if m["provider"] == "vertex"]
+        for model in hosted:
             r = provider.call(model, task)
             self.assertEqual(r["text"], "42")
             self.assertEqual(r["tokens_in"], 10)
         self.assertIn("publishers/google/models/gemini-3.5-flash:generateContent",
                       calls[0][0])
+        sent = {m["id"]: c for m, c in zip(hosted, calls)}
+        url, body = sent["vertex:claude-sonnet-5-5"]
         self.assertIn("publishers/anthropic/models/claude-sonnet-5-5:rawPredict",
-                      calls[2][0])
-        self.assertEqual(calls[2][1]["anthropic_version"], "vertex-2023-10-16")
+                      url)
+        self.assertEqual(body["anthropic_version"], "vertex-2023-10-16")
+        url, body = sent["vertex:gemma-4-26b"]
         self.assertIn("locations/global/endpoints/openapi/chat/completions",
-                      calls[4][0])
-        self.assertEqual([c[1]["model"] for c in calls[4:]],
-                         ["xai/grok-4.3",
-                          "deepseek-ai/deepseek-v4.1-flash-maas",
-                          "qwen/qwen3-235b-a22b-instruct-2507-maas"])
+                      url)
+        self.assertEqual(body["model"], "google/gemma-4-26b-a4b-it-maas")
+        self.assertTrue(body["chat_template_kwargs"]["enable_thinking"])
 
     def test_cost_estimate_counts_calls(self):
         est = estimate_cost(COMMON_MODELS, build_tasks())

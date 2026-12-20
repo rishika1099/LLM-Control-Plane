@@ -1,8 +1,35 @@
 {
-  "generated_at": "2026-12-19T19:59:04+00:00",
+  "generated_at": "2026-12-20T19:57:35+00:00",
   "passed": true,
   "regressions_vs_baseline": [],
   "suites": [
+    {
+      "name": "provenance",
+      "subject": "real",
+      "passed": true,
+      "metrics": {
+        "source_repos": 22,
+        "values_checked": 65,
+        "values_matching": 65
+      },
+      "checks": [
+        {
+          "name": "all_22_source_repos_present",
+          "passed": true,
+          "detail": "missing: []"
+        },
+        {
+          "name": "copied_values_match_source",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "every_repo_names_its_consumer",
+          "passed": true,
+          "detail": ""
+        }
+      ]
+    },
     {
       "name": "catalog_integrity",
       "subject": "real",
@@ -25,7 +52,7 @@
             "reasoning_accuracy_pct"
           ]
         },
-        "benchmark_age_days": 125
+        "benchmark_age_days": 126
       },
       "checks": [
         {
@@ -41,7 +68,7 @@
         {
           "name": "benchmark_not_stale",
           "passed": true,
-          "detail": "benchmark is 125 days old (gate: 180) \u2014 re-run soon"
+          "detail": "benchmark is 126 days old (gate: 180) \u2014 re-run soon"
         }
       ]
     },
