@@ -614,6 +614,12 @@ def suite_optimise_gates() -> SuiteResult:
         "seq_len": 8192, "alloc_sigma_mb": 20})
     cheap_draft = evaluate_workload({
         "hosted_api": False, "spec_alpha": 0.8, "spec_c": 0.1})
+    small_box = evaluate_workload({"hosted_api": False, "memory_gb": 1.2})
+    no_room = evaluate_workload({"hosted_api": False, "memory_gb": 0.3})
+    fast_first = evaluate_workload({"hosted_api": False, "memory_gb": 16,
+                                    "max_ttft_ms": 800, "prompt_tokens": 500})
+    variant = lambda rep: next(d for d in rep["decisions"]
+                               if d["gate"] == "local_variant")
     by = lambda rep: {d["gate"]: d["decision"] for d in rep["decisions"]}
     best_bucket_ms = min(optimal_buckets(lengths, k)[1] for k in range(1, 9))
     r = SuiteResult("optimise_gates", "real", {
@@ -640,6 +646,15 @@ def suite_optimise_gates() -> SuiteResult:
               by(local)["distillation"] == "measure_first"),
         Check("kv_cache_external_team_repo",
               by(local)["kv_cache_optimisation"] == "external"),
+        Check("local_variant_follows_memory",
+              variant(local)["predicted"]["variant"] == "1.5B-4bit"
+              and variant(small_box)["predicted"]["variant"] == "0.5B-4bit"
+              and variant(no_room)["decision"] == "disable"
+              and variant(hosted)["decision"] == "disable"),
+        Check("first_token_limit_picks_8bit",
+              variant(fast_first)["predicted"]["variant"] == "1.5B-8bit"),
+        Check("local_energy_stays_unmeasured",
+              variant(local)["predicted"]["energy_per_token"] is None),
         Check("bucketing_dp_beats_naive",
               best_bucket_ms < len(set(lengths)) * 800),
     ]

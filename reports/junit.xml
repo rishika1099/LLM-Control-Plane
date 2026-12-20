@@ -1,4 +1,4 @@
-<testsuites tests="60" failures="0">
+<testsuites tests="63" failures="0">
   <testsuite name="provenance" tests="3">
     <testcase classname="provenance" name="every_source_repo_indexed">
     </testcase>
@@ -127,7 +127,7 @@
     <testcase classname="confidence_budget" name="vague_chat_question_gets_clarify_advice">
     </testcase>
   </testsuite>
-  <testsuite name="optimise_gates" tests="7">
+  <testsuite name="optimise_gates" tests="10">
     <testcase classname="optimise_gates" name="hosted_disables_decoding_internals">
     </testcase>
     <testcase classname="optimise_gates" name="measured_regime_negative_results_kept">
@@ -139,6 +139,12 @@
     <testcase classname="optimise_gates" name="distillation_requires_audit">
     </testcase>
     <testcase classname="optimise_gates" name="kv_cache_external_team_repo">
+    </testcase>
+    <testcase classname="optimise_gates" name="local_variant_follows_memory">
+    </testcase>
+    <testcase classname="optimise_gates" name="first_token_limit_picks_8bit">
+    </testcase>
+    <testcase classname="optimise_gates" name="local_energy_stays_unmeasured">
     </testcase>
     <testcase classname="optimise_gates" name="bucketing_dp_beats_naive">
     </testcase>

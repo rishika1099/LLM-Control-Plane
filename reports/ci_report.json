@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T20:06:31+00:00",
+  "generated_at": "2026-12-20T22:57:14+00:00",
   "passed": true,
   "regressions_vs_baseline": [],
   "suites": [
@@ -8,9 +8,9 @@
       "subject": "real",
       "passed": true,
       "metrics": {
-        "source_repos": 24,
-        "values_checked": 92,
-        "values_matching": 92
+        "source_repos": 26,
+        "values_checked": 108,
+        "values_matching": 108
       },
       "checks": [
         {
@@ -447,9 +447,9 @@
       "subject": "real",
       "passed": true,
       "metrics": {
-        "gates": 8,
+        "gates": 9,
         "hosted_enabled": 0,
-        "local_enabled": 4,
+        "local_enabled": 5,
         "local_disabled": 2,
         "bucketing_best_ms": 6463.8
       },
@@ -481,6 +481,21 @@
         },
         {
           "name": "kv_cache_external_team_repo",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "local_variant_follows_memory",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "first_token_limit_picks_8bit",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "local_energy_stays_unmeasured",
           "passed": true,
           "detail": ""
         },

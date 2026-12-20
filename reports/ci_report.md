@@ -1,10 +1,10 @@
 # CI eval report — PASS
 
-Generated 2026-12-20T20:06:31+00:00
+Generated 2026-12-20T22:57:14+00:00
 
 ## provenance (real) — PASS
 
-Metrics: `{"source_repos": 24, "values_checked": 92, "values_matching": 92}`
+Metrics: `{"source_repos": 26, "values_checked": 108, "values_matching": 108}`
 
 - ✓ every_source_repo_indexed — missing: []
 - ✓ copied_values_match_source
@@ -112,7 +112,7 @@ Metrics: `{"mini_unanimous_calibrated_pct": 33.3, "grok_unanimous_calibrated_pct
 
 ## optimise_gates (real) — PASS
 
-Metrics: `{"gates": 8, "hosted_enabled": 0, "local_enabled": 4, "local_disabled": 2, "bucketing_best_ms": 6463.8}`
+Metrics: `{"gates": 9, "hosted_enabled": 0, "local_enabled": 5, "local_disabled": 2, "bucketing_best_ms": 6463.8}`
 
 - ✓ hosted_disables_decoding_internals
 - ✓ measured_regime_negative_results_kept
@@ -120,4 +120,7 @@ Metrics: `{"gates": 8, "hosted_enabled": 0, "local_enabled": 4, "local_disabled"
 - ✓ cheap_draft_flips_speculation
 - ✓ distillation_requires_audit
 - ✓ kv_cache_external_team_repo
+- ✓ local_variant_follows_memory
+- ✓ first_token_limit_picks_8bit
+- ✓ local_energy_stays_unmeasured
 - ✓ bucketing_dp_beats_naive

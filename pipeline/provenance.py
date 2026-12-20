@@ -1,6 +1,6 @@
 """Provenance: prove every number in data/ against the repo it came from.
 
-The measured values the gates rely on were copied by hand from 24 repos.
+The measured values the gates rely on were copied by hand from 26 repos.
 Those repos now live in sources/, so the copy can be checked instead of
 trusted. Each CHECK names a value in data/, the file in sources/ it came
 from, and how to derive it. A drift in either side fails CI.
@@ -22,7 +22,7 @@ def _load(path: str):
 
 
 def index() -> list[dict]:
-    """The 24 merged repos: stage, commit, finding, and who uses them."""
+    """The 26 merged repos: stage, commit, finding, and who uses them."""
     return _load("data/sources.json")["repos"]
 
 
@@ -182,6 +182,42 @@ def verify() -> list[dict]:
                       "saved run measured 29.35")
     add("naive scratch", repo, o["naive_scratch_gb_at_8192"],
         src["headline"]["naive_scratch_gb_at_longest"], tol=0.006)
+
+    local = _load("data/local_variants.json")
+    repo = "Local-LLM-Energy-Cost-Frontier"
+    src = _results(repo)
+    add("energy measured", repo, local["energy"]["measured"],
+        src["energy_available"])
+    for row in src["rows"]:
+        v = local["variants"][row["config"]]
+        add(f"{row['config']} sweep", repo,
+            [v["repo"], v["speculative_draft"], v["sweep"]],
+            [row["repo"], row["speculative"],
+             {"accuracy_pct": round(100 * row["accuracy"], 1),
+              "problems": row["n_problems"],
+              "tokens_per_second": row["tokens_per_second"],
+              "peak_memory_gb": row["peak_memory_gb"]}])
+
+    repo = "LLM-Inference-Profiler"
+    src = _results(repo)
+    add("hardware", repo, local["profiler_hardware"], src["hardware"])
+    sweep = src["ctx_sweep"]
+    for prec in src["precisions"]:
+        p, m = local["variants"][f"1.5B-{prec}"]["profile"], \
+            src["precision"][prec]
+        add(f"{prec} latency and memory", repo,
+            [p[k] for k in ("ttft_ms", "itl_ms", "generation_tps",
+                            "prompt_tokens", "peak_memory_gb")],
+            [m[k] for k in ("ttft_ms", "itl_ms", "generation_tps",
+                            "prompt_tokens", "peak_memory_gb")])
+        add(f"{prec} quality", repo, [p["arithmetic_pct"], p["recall_pct"]],
+            [src["quality"][prec]["arithmetic"],
+             src["quality"][prec]["recall"]])
+        add(f"{prec} by prompt length", repo,
+            [p["ttft_ms_by_context"], p["peak_memory_gb_by_context"]],
+            [dict(zip(map(str, sweep["context"]), sweep["ttft_ms"][prec])),
+             dict(zip(map(str, sweep["context"]),
+                      sweep["peak_memory_gb"][prec]))])
 
     repo = "GPU-Memory-Fragmentation-Diagnosis"
     src, o = _results(repo), opt["fragmentation"]
