@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention Kernels vs Roofline</title>
+<link rel="stylesheet" href="viz.css">
+<style>
+  svg { display:block; width:100%; height:auto; }
+  .ch3{margin:0 0 10px;font-family:var(--mono);font-size:13px;color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Attention Kernels vs Roofline</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>The roofline, measured on the machine that runs the kernels</h2>
+    <p class="lede">Both ceilings are measured rather than quoted: peak throughput from the largest
+      matrix multiply the device sustains, peak bandwidth from the largest copy. The sloped edge is
+      what bandwidth allows, the flat edge is what the arithmetic units allow, and the corner between
+      them is the ridge point. A kernel to the left of the ridge is limited by memory traffic and
+      cannot reach peak throughput no matter how well it is written.</p>
+    <div class="card"><div id="chart-roof"></div></div>
+    <div class="verdict" id="verdict-roof"></div>
+  </section>
+
+  <section>
+    <h2>Being on the right side of the ridge is not the same as being fast</h2>
+    <p class="lede">Achieved throughput against sequence length, and what fraction of its own ceiling
+      each kernel reaches.</p>
+    <div class="card"><div id="chart-scaling"></div></div>
+    <div class="verdict" id="verdict-scaling"></div>
+  </section>
+
+  <section>
+    <h2>At the longest sequence</h2>
+    <div class="card"><table>
+      <thead><tr><th>kernel</th><th>time</th><th>throughput</th><th>intensity</th><th>% of ceiling</th><th>scratch memory</th></tr></thead>
+      <tbody id="long-rows"></tbody>
+    </table></div>
+    <div class="verdict" id="verdict-mem"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.ROOF;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const H = D.headline, R = D.rows;
+  const kernels = [...new Set(R.map((r) => r.kernel))];
+  const PAL = { "naive": "--fail", "chunked (flash-style)": "--signal", "framework SDPA": "--pass" };
+  const colOf = (k) => css(PAL[k] || "--ink");
+  const longest = R.filter((r) => r.seq_len === H.longest);
+
+  document.getElementById("sub").innerHTML =
+    `${D.hardware}, ${D.device} &middot; ${D.dtype} &middot; batch ${D.shape.batch} x ${D.shape.heads} heads x dim ${D.shape.head_dim} &middot; torch ${D.torch_version} &middot; generated ${D.generated}`;
+
+  const kpis = [
+    { h: "Measured peak", v: (D.peak_gflops / 1000).toFixed(2) + " TFLOP/s", n: D.peak_bandwidth_gbs + " GB/s bandwidth" },
+    { h: "Ridge point", v: D.ridge_point.toFixed(1), n: "FLOP per byte" },
+    { h: "Naive intensity ceiling", v: H.naive_intensity_ceiling.toFixed(1), n: "asymptote, below the ridge", cls: "fail" },
+    { h: "Scratch at N=" + H.longest, v: H.naive_scratch_gb_at_longest.toFixed(1) + " GB", n: "naive score matrix", cls: "fail" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  // roofline: log-log intensity vs achieved GFLOP/s
+  (function () {
+    const W = 680, Ht = 380, pad = { l: 66, r: 152, t: 20, b: 50 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${Ht}` });
+    const xLo = 1, xHi = 4096, yLo = 50, yHi = D.peak_gflops * 1.4;
+    const lx = (v) => pad.l + (Math.log10(v) - Math.log10(xLo)) / (Math.log10(xHi) - Math.log10(xLo)) * (W - pad.l - pad.r);
+    const ly = (v) => pad.t + (1 - (Math.log10(v) - Math.log10(yLo)) / (Math.log10(yHi) - Math.log10(yLo))) * (Ht - pad.t - pad.b);
+    [1, 10, 100, 1000].forEach((v) => {
+      svg.appendChild(el("line", { x1: lx(v), y1: pad.t, x2: lx(v), y2: Ht - pad.b, stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: lx(v), y: Ht - pad.b + 16, "text-anchor": "middle", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, v));
+    });
+    [100, 1000].forEach((v) => {
+      svg.appendChild(el("line", { x1: pad.l, y1: ly(v), x2: W - pad.r, y2: ly(v), stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: pad.l - 8, y: ly(v) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, v));
+    });
+    // the roof: sloped bandwidth edge then flat compute edge
+    const ridge = D.ridge_point;
+    const bwAt = (ai) => Math.min(D.peak_gflops, D.peak_bandwidth_gbs * ai);
+    const pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const ai = Math.pow(10, Math.log10(xLo) + (Math.log10(xHi) - Math.log10(xLo)) * i / 120);
+      pts.push([lx(ai), ly(Math.max(bwAt(ai), yLo))]);
+    }
+    svg.appendChild(el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" "), fill: "none", stroke: css("--ink"), "stroke-width": 2.5 }));
+    svg.appendChild(el("line", { x1: lx(ridge), y1: pad.t, x2: lx(ridge), y2: Ht - pad.b, stroke: css("--accent"), "stroke-width": 1.5, "stroke-dasharray": "4 3" }));
+    svg.appendChild(el("text", { x: lx(ridge) - 6, y: Ht - pad.b - 8, "text-anchor": "end", fill: css("--accent"), "font-size": 10, "font-family": "ui-monospace,monospace" }, "ridge " + ridge.toFixed(0)));
+    svg.appendChild(el("text", { x: lx(3), y: ly(1600), fill: css("--muted"), "font-size": 10 }, "memory-bound"));
+    svg.appendChild(el("text", { x: lx(300), y: ly(140), fill: css("--muted"), "font-size": 10 }, "compute-bound"));
+    kernels.forEach((k) => {
+      const rs = R.filter((r) => r.kernel === k).sort((a, b) => a.intensity - b.intensity);
+      const c = colOf(k);
+      svg.appendChild(el("path", { d: rs.map((r, i) => `${i ? "L" : "M"}${lx(r.intensity)},${ly(r.gflops)}`).join(" "), fill: "none", stroke: c, "stroke-width": 2, opacity: 0.85 }));
+      rs.forEach((r) => svg.appendChild(el("circle", { cx: lx(r.intensity), cy: ly(r.gflops), r: 4, fill: c })));
+    });
+    kernels.forEach((k, i) => {
+      const y = pad.t + 14 + i * 20;
+      svg.appendChild(el("circle", { cx: W - pad.r + 20, cy: y - 4, r: 4.5, fill: colOf(k) }));
+      svg.appendChild(el("text", { x: W - pad.r + 30, y: y, fill: css("--ink"), "font-size": 10, "font-family": "ui-monospace,monospace" }, k));
+    });
+    svg.appendChild(el("text", { x: (pad.l + W - pad.r) / 2, y: Ht - 6, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, "arithmetic intensity (FLOP per byte, log scale)"));
+    svg.appendChild(el("text", { x: 14, y: (pad.t + Ht - pad.b) / 2, "text-anchor": "middle", fill: css("--muted"), "font-size": 11, transform: `rotate(-90 14 ${(pad.t + Ht - pad.b) / 2})` }, "achieved GFLOP/s (log scale)"));
+    document.getElementById("chart-roof").appendChild(svg);
+  })();
+
+  const naiveRows = R.filter((r) => r.kernel === "naive");
+  document.getElementById("verdict-roof").innerHTML =
+    `<b>Naive attention's arithmetic intensity asymptotes at ${H.naive_intensity_ceiling.toFixed(1)} FLOP per byte, below this machine's ridge point of ${D.ridge_point.toFixed(1)}, so it is structurally memory-bound at every sequence length tested.</b> ` +
+    `That is not an implementation defect that better tuning could fix. Writing the N by N score matrix down means traffic grows as N squared alongside the flops, so the ratio between them converges to a constant that happens to sit on the wrong side of the ridge. ` +
+    `The streaming kernels never write it, so their traffic stays linear in N while flops stay quadratic, and their intensity climbs as N grows: ${Math.min(...R.filter((r) => !r.materializes).map((r) => r.intensity)).toFixed(0)} at the shortest sequence and ${Math.max(...R.map((r) => r.intensity)).toFixed(0)} at the longest. That climb is the whole reason the technique exists.`;
+
+  // scaling: achieved GFLOP/s vs seq len
+  (function () {
+    const W = 680, Ht = 300, pad = { l: 66, r: 152, t: 20, b: 48 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${Ht}` });
+    const xs = D.seq_lens;
+    const px = (i) => pad.l + i / (xs.length - 1) * (W - pad.l - pad.r);
+    const yHi = D.peak_gflops * 1.05;
+    const py = (v) => pad.t + (1 - v / yHi) * (Ht - pad.t - pad.b);
+    [0, 1000, 2000, D.peak_gflops].forEach((v) => {
+      svg.appendChild(el("line", { x1: pad.l, y1: py(v), x2: W - pad.r, y2: py(v), stroke: v === D.peak_gflops ? css("--ink") : css("--rule"), "stroke-width": v === D.peak_gflops ? 1.5 : 1, "stroke-dasharray": v === D.peak_gflops ? "5 4" : "" }));
+      svg.appendChild(el("text", { x: pad.l - 8, y: py(v) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, v.toFixed(0)));
+    });
+    svg.appendChild(el("text", { x: W - pad.r - 4, y: py(D.peak_gflops) - 6, "text-anchor": "end", fill: css("--ink"), "font-size": 10, "font-family": "ui-monospace,monospace" }, "measured machine peak"));
+    kernels.forEach((k) => {
+      const c = colOf(k);
+      const pts = xs.map((n, i) => { const r = R.find((x) => x.kernel === k && x.seq_len === n); return r ? [px(i), py(r.gflops)] : null; }).filter(Boolean);
+      svg.appendChild(el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${p[0]},${p[1]}`).join(" "), fill: "none", stroke: c, "stroke-width": 2.2 }));
+      pts.forEach((p) => svg.appendChild(el("circle", { cx: p[0], cy: p[1], r: 3.5, fill: c })));
+    });
+    xs.forEach((n, i) => svg.appendChild(el("text", { x: px(i), y: Ht - pad.b + 16, "text-anchor": "middle", fill: css("--muted"), "font-size": 9.5, "font-family": "ui-monospace,monospace" }, n)));
+    kernels.forEach((k, i) => {
+      const y = pad.t + 14 + i * 20;
+      svg.appendChild(el("line", { x1: W - pad.r + 14, y1: y - 4, x2: W - pad.r + 28, y2: y - 4, stroke: colOf(k), "stroke-width": 2.5 }));
+      svg.appendChild(el("text", { x: W - pad.r + 33, y: y, fill: css("--ink"), "font-size": 10, "font-family": "ui-monospace,monospace" }, k));
+    });
+    svg.appendChild(el("text", { x: (pad.l + W - pad.r) / 2, y: Ht - 6, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, "sequence length"));
+    svg.appendChild(el("text", { x: 14, y: (pad.t + Ht - pad.b) / 2, "text-anchor": "middle", fill: css("--muted"), "font-size": 11, transform: `rotate(-90 14 ${(pad.t + Ht - pad.b) / 2})` }, "achieved GFLOP/s"));
+    document.getElementById("chart-scaling").appendChild(svg);
+  })();
+
+  const chunk = longest.find((r) => r.kernel === "chunked (flash-style)");
+  const naiveL = longest.find((r) => r.kernel === "naive");
+  const sdpaL = longest.find((r) => r.kernel === "framework SDPA");
+  document.getElementById("verdict-scaling").innerHTML =
+    `<b>The hand-written streaming kernel is compute-bound and still slower than the memory-bound one it was supposed to beat: ${chunk.gflops.toFixed(0)} GFLOP/s against naive's ${naiveL.gflops.toFixed(0)} at N=${H.longest}.</b> ` +
+    `It reaches ${(chunk.fraction_of_ceiling * 100).toFixed(0)}% of its own ceiling while naive reaches ${(naiveL.fraction_of_ceiling * 100).toFixed(0)}% of a much lower one. Crossing the ridge raises the ceiling; it does nothing on its own to get you there. ` +
+    `This version is a readable Python loop over blocks, so every tile costs a separate dispatch and nothing is fused, and that overhead is what the gap measures. The framework's own kernel has the same arithmetic intensity and reaches ${(sdpaL.fraction_of_ceiling * 100).toFixed(0)}% of the ceiling, ${(chunk.seconds / sdpaL.seconds).toFixed(1)}x faster than the loop, which is the difference between the algorithm and an implementation of it. ` +
+    `Naive also degrades as it scales, from ${(naiveRows[0].fraction_of_ceiling * 100).toFixed(0)}% of its ceiling at N=${naiveRows[0].seq_len} to ${(naiveL.fraction_of_ceiling * 100).toFixed(0)}% at N=${H.longest}, because a flat intensity still means a working set that grows quadratically.`;
+
+  document.getElementById("long-rows").innerHTML = longest
+    .sort((a, b) => a.seconds - b.seconds)
+    .map((r) => `<tr>
+      <td class="terms">${r.kernel}</td>
+      <td class="num">${(r.seconds * 1e3).toFixed(1)} ms</td>
+      <td class="num">${r.gflops.toFixed(0)} GFLOP/s</td>
+      <td class="num">${r.intensity.toFixed(0)}</td>
+      <td class="num" style="color:${r.fraction_of_ceiling > 0.5 ? "var(--pass)" : "var(--fail)"}">${(r.fraction_of_ceiling * 100).toFixed(0)}%</td>
+      <td class="num" style="color:${r.scratch_gb > 0 ? "var(--fail)" : "var(--muted)"}">${r.scratch_gb > 0 ? r.scratch_gb.toFixed(2) + " GB" : "none"}</td>
+    </tr>`).join("");
+
+  document.getElementById("verdict-mem").innerHTML =
+    `<b>Speed is not the only reason to stream. At N=${H.longest} the naive kernel needs ${H.naive_scratch_gb_at_longest.toFixed(2)} GB of scratch purely to hold scores it will discard, and that grows as N squared while the streaming kernels need none.</b> ` +
+    `On a 16 GB unified-memory machine that is the binding constraint well before throughput is: doubling the sequence again would ask for ${(H.naive_scratch_gb_at_longest * 4).toFixed(1)} GB for a matrix nobody wants to keep. ` +
+    `So the honest summary has three parts. Materializing scores puts you on the wrong side of the ridge permanently, streaming moves the ceiling but a naive implementation of it can still be slower than what it replaced, and the memory argument is the one that holds regardless of how well either is written.`;
+
+  document.getElementById("footer").textContent =
+    `run in ${D.runtime_seconds}s on ${D.hardware} · roofline measured on-device, ${D.dtype}, warmup + ${20} timed iterations · results/roofline.json`;
+})();
+</script>
+</body>
+</html>
