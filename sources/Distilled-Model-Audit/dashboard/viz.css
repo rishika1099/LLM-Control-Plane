@@ -1,0 +1,167 @@
+:root {
+  --ground: #f2f5f1;
+  --surface: #ffffff;
+  --ink: #12201c;
+  --body: #2c3b36;
+  --muted: #61716a;
+  --rule: #d8e0da;
+  --rule-strong: #b8c5bd;
+  --accent: #1b45c4;
+  --accent-soft: #e4eafb;
+  --signal: #8a5a05;
+  --pass: #1d6b45;
+  --fail: #9a3226;
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0e1513;
+    --surface: #151d1a;
+    --ink: #e9efeb;
+    --body: #c4d0ca;
+    --muted: #8d9c95;
+    --rule: #26312d;
+    --rule-strong: #3a4741;
+    --accent: #8fa9ff;
+    --accent-soft: #1b2540;
+    --signal: #dfae55;
+    --pass: #6bc79a;
+    --fail: #e0806f;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--body);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 40px 26px 80px; }
+
+header { border-bottom: 2px solid var(--ink); padding-bottom: 18px; }
+h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-weight: 700;
+}
+.sub { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.sub code { font-family: var(--mono); font-size: 12.5px; }
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+.kpi { padding: 20px 22px 20px 0; border-right: 1px solid var(--rule); }
+.kpi:last-child { border-right: none; }
+.kpi:not(:first-child) { padding-left: 22px; }
+.kpi h3 {
+  margin: 0 0 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+.kpi .v {
+  font-size: 30px;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+.kpi .n { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+.kpi .v.pass { color: var(--pass); }
+.kpi .v.fail { color: var(--fail); }
+
+section { margin-top: 44px; }
+h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.lede { margin: 0 0 18px; color: var(--muted); font-size: 14px; max-width: 74ch; }
+
+.card svg { display: block; width: 100%; height: auto; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 18px;
+  overflow-x: auto;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th {
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0 12px 9px 0;
+  border-bottom: 1px solid var(--rule-strong);
+  white-space: nowrap;
+}
+td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.terms { color: var(--ink); font-weight: 600; }
+.excerpt { color: var(--muted); font-size: 12.5px; line-height: 1.45; max-width: 46ch; }
+.tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 2px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag.pass { color: var(--pass); border: 1px solid var(--pass); }
+.tag.fail { color: var(--fail); border: 1px solid var(--fail); }
+
+.verdict {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 14.5px;
+  max-width: 78ch;
+}
+.verdict b { font-weight: 700; }
+
+footer {
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-strong);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-family: var(--mono);
+}

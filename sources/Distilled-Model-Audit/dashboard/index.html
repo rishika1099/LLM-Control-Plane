@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distillation Receipts</title>
+<link rel="stylesheet" href="viz.css">
+<style>svg{display:block;width:100%;height:auto}.rc{font-family:var(--mono);font-size:12.5px}</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Distillation Receipts</h1><p class="sub" id="sub"></p></header>
+  <div class="kpis" id="kpis"></div>
+
+  <section>
+    <h2>The receipt</h2>
+    <p class="lede">The headline is the line a paper reports. Everything under it is what the same
+      student actually did, on the same test set, measured at the same time.</p>
+    <div class="card"><table>
+      <thead><tr><th>line item</th><th>teacher</th><th>student</th><th></th></tr></thead>
+      <tbody id="receipt-rows"></tbody>
+    </table></div>
+    <div class="verdict" id="verdict-receipt"></div>
+  </section>
+
+  <section>
+    <h2>Where the loss is concentrated</h2>
+    <p class="lede">Student accuracy against the teacher's, split by how confident the teacher was.
+      The bands are wildly uneven in size, which is itself the point.</p>
+    <div class="card"><div id="chart-bands"></div></div>
+    <div class="verdict" id="verdict-bands"></div>
+  </section>
+
+  <section>
+    <h2>Did distillation buy anything?</h2>
+    <p class="lede">Every distilled student against a same-size student trained from scratch on the
+      same data, on accuracy and on agreement with the teacher.</p>
+    <div class="card"><div id="chart-arms"></div></div>
+    <div class="verdict" id="verdict-arms"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.RCPT;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (n, a, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const T = D.teacher, H = D.headline, S = H.arms["distilled"];
+  const pctv = (v) => (v * 100).toFixed(1) + "%";
+
+  document.getElementById("sub").innerHTML =
+    `${D.dataset} &middot; ${D.n_train} train / ${D.n_test} test &middot; teacher ${(T.params / 1e3).toFixed(0)}k parameters &middot; ${D.seeds.length} seeds per student &middot; generated ${D.generated}`;
+
+  const kpis = [
+    { h: "Headline claim", v: H.compression + "x smaller", n: `${(H.accuracy_gap_to_teacher * 100).toFixed(1)} points below the teacher`, cls: "pass" },
+    { h: "Worst class", v: (H.worst_class_gap * 100).toFixed(1) + " pts down", n: `digit ${H.worst_class}, ${(H.worst_class_gap / H.accuracy_gap_to_teacher).toFixed(1)}x the headline gap`, cls: "fail" },
+    { h: "Agrees where teacher erred", v: pctv(S.agreement_where_teacher_wrong), n: `against ${pctv(S.agreement_where_teacher_right)} where it was right`, cls: "fail" },
+    { h: "Distilling vs from scratch", v: (D.distillation_accuracy_gain_mean * 100 >= 0 ? "+" : "") + (D.distillation_accuracy_gain_mean * 100).toFixed(2) + " pts", n: "accuracy, averaged over sizes", cls: "fail" },
+  ];
+  document.getElementById("kpis").innerHTML = kpis
+    .map((k) => `<div class="kpi"><h3>${k.h}</h3><div class="v ${k.cls || ""}">${k.v}</div><div class="n">${k.n}</div></div>`)
+    .join("");
+
+  const worstClassTeacher = T.per_class[H.worst_class];
+  const items = [
+    ["overall accuracy", pctv(T.accuracy), pctv(S.accuracy), `the headline: ${(H.accuracy_gap_to_teacher * 100).toFixed(1)} points`],
+    [`accuracy on digit ${H.worst_class} (worst class)`, pctv(worstClassTeacher), pctv(S.per_class[H.worst_class]), `${(H.worst_class_gap * 100).toFixed(1)} points, ${(H.worst_class_gap / H.accuracy_gap_to_teacher).toFixed(1)}x the headline`],
+    ["agreement with the teacher", "100%", pctv(S.agreement), "a different function on 1 input in " + Math.round(1 / (1 - S.agreement))],
+    ["agreement where the teacher was right", "100%", pctv(S.agreement_where_teacher_right), ""],
+    ["agreement where the teacher was wrong", "100%", pctv(S.agreement_where_teacher_wrong), "it did not inherit the teacher's mistakes"],
+    ["calibration error", T.ece.toFixed(4), S.ece.toFixed(4), S.ece > T.ece ? `${(S.ece / T.ece).toFixed(1)}x worse: its confidence means less` : "no worse"],
+    ["mean reported confidence", T.mean_confidence.toFixed(4), S.mean_confidence.toFixed(4), ""],
+  ];
+  document.getElementById("receipt-rows").innerHTML = items.map(([k, a, b, note], i) =>
+    `<tr><td class="terms">${k}</td><td class="num">${a}</td>
+     <td class="num" style="color:${i === 1 ? "var(--fail)" : ""}">${b}</td>
+     <td class="rc" style="color:var(--muted)">${note}</td></tr>`).join("");
+
+  document.getElementById("verdict-receipt").innerHTML =
+    `<b>The headline is accurate and it is the smallest number on the receipt.</b> ` +
+    `A student ${H.compression}x smaller lands ${(H.accuracy_gap_to_teacher * 100).toFixed(1)} points below its teacher overall, and ${(H.worst_class_gap * 100).toFixed(1)} points below on its worst class, ${(H.worst_class_gap / H.accuracy_gap_to_teacher).toFixed(1)} times the gap you would have been told about. ` +
+    `It is also not the same function: it disagrees with the teacher on about one input in ${Math.round(1 / (1 - S.agreement))}, and where the teacher was wrong it agrees only ${pctv(S.agreement_where_teacher_wrong)} of the time. That last line reads as good news, and it is the clearest evidence that what came out is not a compressed copy of what went in. ` +
+    `Its calibration error is ${(S.ece / T.ece).toFixed(1)}x the teacher's, so a downstream system that thresholds on confidence is not getting the same signal it was tuned against.`;
+
+  (function () {
+    const W = 680, Ht = 280, pad = { l: 160, r: 120, t: 24, b: 46 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${Ht}` });
+    const bands = Object.keys(T.by_confidence).filter((k) => T.by_confidence[k] != null);
+    const px = (v) => pad.l + v * (W - pad.l - pad.r);
+    const bandH = (Ht - pad.t - pad.b) / bands.length;
+    [0, 0.5, 1].forEach((v) => {
+      svg.appendChild(el("line", { x1: px(v), y1: pad.t - 6, x2: px(v), y2: Ht - pad.b, stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: px(v), y: Ht - pad.b + 16, "text-anchor": "middle", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, (v * 100).toFixed(0)));
+    });
+    bands.forEach((k, i) => {
+      const y0 = pad.t + i * bandH, bh = bandH / 2 - 7;
+      svg.appendChild(el("text", { x: pad.l - 10, y: y0 + bandH / 2 - 4, "text-anchor": "end", fill: css("--ink"), "font-size": 10.5, "font-family": "ui-monospace,monospace" }, k));
+      svg.appendChild(el("text", { x: pad.l - 10, y: y0 + bandH / 2 + 9, "text-anchor": "end", fill: css("--muted"), "font-size": 9.5, "font-family": "ui-monospace,monospace" }, T.band_sizes[k] + " inputs"));
+      [["teacher", T.by_confidence[k], css("--ink"), 0], ["student", S.by_confidence[k], css("--accent"), 1]].forEach(([lab, v, c, o]) => {
+        const y = y0 + 4 + o * (bh + 5);
+        svg.appendChild(el("rect", { x: px(0), y: y, width: Math.max(px(v) - px(0), 1.5), height: bh, fill: c, rx: 2 }));
+        svg.appendChild(el("text", { x: px(v) + 6, y: y + bh / 2 + 4, fill: c, "font-size": 10, "font-family": "ui-monospace,monospace" }, (v * 100).toFixed(1)));
+      });
+    });
+    [["teacher", css("--ink")], ["student", css("--accent")]].forEach(([lab, c], i) => {
+      const y = pad.t + 4 + i * 18;
+      svg.appendChild(el("rect", { x: W - pad.r + 14, y: y - 8, width: 11, height: 11, fill: c, rx: 2 }));
+      svg.appendChild(el("text", { x: W - pad.r + 30, y: y + 1, fill: css("--ink"), "font-size": 10, "font-family": "ui-monospace,monospace" }, lab));
+    });
+    svg.appendChild(el("text", { x: (pad.l + W - pad.r) / 2, y: Ht - 4, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, "accuracy (%)"));
+    document.getElementById("chart-bands").appendChild(svg);
+  })();
+
+  const bandKeys = Object.keys(T.by_confidence).filter((k) => T.by_confidence[k] != null);
+  const hard = bandKeys[0], easy = bandKeys[bandKeys.length - 1];
+  document.getElementById("verdict-bands").innerHTML =
+    `<b>On the ${T.band_sizes[easy]} inputs the teacher was sure about, the student is ${((T.by_confidence[easy] - S.by_confidence[easy]) * 100).toFixed(1)} points behind. On the ${T.band_sizes[hard]} it was unsure about, it is ${((T.by_confidence[hard] - S.by_confidence[hard]) * 100).toFixed(1)} points behind.</b> ` +
+    `The loss is concentrated exactly where the teacher was already struggling, which is the part of the input distribution a deployment is most likely to care about and the part an aggregate number is least able to see, because those bands hold ${((T.band_sizes[hard] / D.n_test) * 100).toFixed(1)}% and ${((T.band_sizes[bandKeys[1]] / D.n_test) * 100).toFixed(1)}% of the test set respectively. ` +
+    `Ninety-five percent of the inputs are easy, so ninety-five percent of the headline is a measurement of the easy part.`;
+
+  (function () {
+    const R = D.rows, W = 680, Ht = 300, pad = { l: 66, r: 140, t: 24, b: 52 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${Ht}` });
+    const vals = R.flatMap((r) => [r.arms["distilled"].accuracy, r.arms["from scratch"].accuracy]);
+    const lo = Math.min(...vals) - 0.01, hi = Math.max(...vals) + 0.01;
+    const px = (i) => pad.l + i / (R.length - 1) * (W - pad.l - pad.r);
+    const py = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (Ht - pad.t - pad.b);
+    [0.93, 0.95, 0.97].filter((v) => v > lo && v < hi).forEach((v) => {
+      svg.appendChild(el("line", { x1: pad.l, y1: py(v), x2: W - pad.r, y2: py(v), stroke: css("--rule"), "stroke-width": 1 }));
+      svg.appendChild(el("text", { x: pad.l - 8, y: py(v) + 4, "text-anchor": "end", fill: css("--muted"), "font-size": 10, "font-family": "ui-monospace,monospace" }, (v * 100).toFixed(0)));
+    });
+    [["distilled", css("--accent")], ["from scratch", css("--signal")]].forEach(([arm, c], k) => {
+      const pts = R.map((r, i) => [px(i), py(r.arms[arm].accuracy)]);
+      svg.appendChild(el("path", { d: pts.map((q, j) => `${j ? "L" : "M"}${q[0]},${q[1]}`).join(" "), fill: "none", stroke: c, "stroke-width": 2.5 }));
+      pts.forEach((q) => svg.appendChild(el("circle", { cx: q[0], cy: q[1], r: 4, fill: c })));
+      const y = pad.t + 6 + k * 19;
+      svg.appendChild(el("line", { x1: W - pad.r + 14, y1: y - 4, x2: W - pad.r + 28, y2: y - 4, stroke: c, "stroke-width": 2.5 }));
+      svg.appendChild(el("text", { x: W - pad.r + 33, y: y, fill: css("--ink"), "font-size": 10.5, "font-family": "ui-monospace,monospace" }, arm));
+    });
+    R.forEach((r, i) => {
+      svg.appendChild(el("text", { x: px(i), y: Ht - pad.b + 16, "text-anchor": "middle", fill: css("--ink"), "font-size": 10, "font-family": "ui-monospace,monospace" }, r.compression + "x"));
+      svg.appendChild(el("text", { x: px(i), y: Ht - pad.b + 29, "text-anchor": "middle", fill: css("--muted"), "font-size": 9 }, (r.params / 1e3).toFixed(0) + "k"));
+    });
+    svg.appendChild(el("text", { x: (pad.l + W - pad.r) / 2, y: Ht - 5, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, "compression relative to the teacher"));
+    svg.appendChild(el("text", { x: 14, y: (pad.t + Ht - pad.b) / 2, "text-anchor": "middle", fill: css("--muted"), "font-size": 11, transform: `rotate(-90 14 ${(pad.t + Ht - pad.b) / 2})` }, "test accuracy (%)"));
+    document.getElementById("chart-arms").appendChild(svg);
+  })();
+
+  document.getElementById("verdict-arms").innerHTML =
+    `<b>Averaged over four sizes, distilling instead of training from scratch is worth ${(D.distillation_accuracy_gain_mean * 100).toFixed(2)} points of accuracy and ${(D.distillation_agreement_gain_mean * 100).toFixed(2)} points of agreement with the teacher.</b> ` +
+    `Both are indistinguishable from zero at ${D.seeds.length} seeds. On this task, at these sizes, the teacher's soft targets bought nothing that the labels did not already provide, not even the thing distillation is supposed to be best at, which is making the student behave like the teacher rather than merely score like it. ` +
+    `That is worth stating plainly because it is the comparison most distillation results omit. Reporting "the student reaches ${pctv(H.arms["distilled"].accuracy)} at ${H.compression}x smaller" is true, and a same-size network trained on the labels alone reaches ${pctv(H.arms["from scratch"].accuracy)}. The compression was real; the distillation was not doing the work.`;
+
+  document.getElementById("footer").textContent =
+    `run in ${D.runtime_seconds}s · real MNIST, ${D.seeds.length} seeds per student, every student matched against a from-scratch control · results/receipt.json`;
+})();
+</script>
+</body>
+</html>
