@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Inference Profiler</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 01</div>
+    <h1>LLM Inference Profiler</h1>
+    <p id="sub">Real inference measurements taken on local hardware: latency, throughput, GPU memory and answer quality across <strong>bf16 / 8-bit / 4-bit</strong> quantization.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card" style="border-left:3px solid var(--s2)">
+    <h2>The tradeoff, measured</h2>
+    <p class="sub" style="margin:0" id="tradeoff"></p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Throughput and memory by precision</h2>
+      <p class="sub">decode tokens/sec and peak GPU memory, measured</p>
+      <div id="c-tps"></div>
+    </div>
+    <div class="card">
+      <h2>Inter-token latency</h2>
+      <p class="sub">real gap between streamed tokens</p>
+      <div id="c-itl"></div>
+    </div>
+    <div class="card">
+      <h2>Quality by task slice</h2>
+      <p class="sub">verifiable questions; the arithmetic slice is hard enough not to saturate</p>
+      <div id="c-quality"></div>
+    </div>
+    <div class="card">
+      <h2>TTFT vs prompt length</h2>
+      <p class="sub">real prefill scaling</p>
+      <div id="c-ctx"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>KV cache on vs off</h2>
+    <p class="sub" id="kv-sub">cumulative generation time. Cache-off is measured, not modelled: each step re-runs a real forward pass over the whole sequence, which is what a cacheless decoder does.</p>
+    <div id="c-kv"></div>
+  </div>
+
+  <div class="card">
+    <h2>Precision summary</h2>
+    <div id="t-prec"></div>
+  </div>
+
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>Limits of this run — read before quoting</h2>
+    <ul class="sub" style="margin:0;padding-left:18px">
+      <li><strong>Small model, Apple Silicon.</strong> Qwen2.5-1.5B on an M4 via MLX/Metal. Directionally informative, but not a stand-in for a 70B on an A100 — absolute numbers will differ.</li>
+      <li><strong>The quality slice is 16 arithmetic + 8 recall questions.</strong> A 6.2-point gap is a single question. Treat it as suggestive of the known "quantization hurts arithmetic first" pattern, not as a precise effect size.</li>
+      <li><strong>An easy question set detects nothing.</strong> The first version of this test scored 100% at every precision. It was replaced because a saturated test cannot measure degradation — worth remembering when reading any quantization benchmark.</li>
+    </ul>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts;
+const P = D.precisions, R = D.precision, Q = D.quality, h = D.headline;
+document.getElementById("sub").innerHTML +=
+  ` <strong>${D.model}</strong> on ${D.hardware}, ${D.generated_at}.`;
+
+C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "measured on local GPU" },
+  { k: "4-bit memory saving", v: h.mem_saving_4bit_pct + "%", d: "vs bf16 peak memory", dir: "up" },
+  { k: "4-bit throughput gain", v: "+" + h.tps_gain_4bit_pct + "%", d: "decode tokens/sec", dir: "up" },
+  { k: "4-bit arithmetic cost", v: "-" + h.arith_drop_4bit_pts + " pts", d: "recall unchanged at 0 pts", dir: "down" },
+]);
+
+document.getElementById("tradeoff").innerHTML =
+  `Going bf16 → 4-bit cut peak memory <strong>${h.mem_saving_4bit_pct}%</strong> ` +
+  `(${R.bf16.peak_memory_gb} GB → ${R["4bit"].peak_memory_gb} GB) and raised decode throughput ` +
+  `<strong>${h.tps_gain_4bit_pct}%</strong> (${R.bf16.generation_tps} → ${R["4bit"].generation_tps} tok/s). ` +
+  `The cost landed entirely on arithmetic (<strong>-${h.arith_drop_4bit_pts} pts</strong>), while factual recall ` +
+  `was unaffected (<strong>${h.recall_drop_4bit_pts} pts</strong>). 8-bit was effectively free: same quality as bf16 ` +
+  `at ${Math.round((1 - R["8bit"].peak_memory_gb / R.bf16.peak_memory_gb) * 100)}% less memory.`;
+
+C.groupedBar(document.getElementById("c-tps"), {
+  labels: P,
+  series: [
+    { name: "decode tok/s", values: P.map(p => R[p].generation_tps) },
+    { name: "peak memory (GB)", values: P.map(p => R[p].peak_memory_gb), color: "var(--s2)" },
+  ],
+});
+C.bar(document.getElementById("c-itl"), {
+  labels: P, values: P.map(p => R[p].itl_ms),
+  unit: "ms", showValues: true, digits: 2, color: "var(--s5)",
+});
+C.groupedBar(document.getElementById("c-quality"), {
+  labels: Object.keys(Q[P[0]]),
+  series: P.map(p => ({ name: p, values: Object.keys(Q[p]).map(k => Q[p][k]) })),
+  unit: "%", digits: 1,
+});
+C.line(document.getElementById("c-ctx"), {
+  x: D.ctx_sweep.context,
+  series: P.map(p => ({ name: p, values: D.ctx_sweep.ttft_ms[p] })),
+  unit: "ms", xLabel: "prompt tokens",
+});
+
+if (D.kv) {
+  document.getElementById("kv-sub").innerHTML +=
+    ` Measured speedup at ${D.kv.tokens.length} tokens: <strong>${D.kv.speedup_x}x</strong>.`;
+  C.line(document.getElementById("c-kv"), {
+    x: D.kv.tokens,
+    series: [
+      { name: "KV cache on", values: D.kv.with_cache_s },
+      { name: "KV cache off", values: D.kv.without_cache_s, color: "var(--s6)" },
+    ], unit: "s", xLabel: "generated tokens", digits: 2,
+  });
+}
+
+C.table(document.getElementById("t-prec"),
+  [{key:"p",label:"Precision"},{key:"ttft",label:"TTFT (ms)",num:true},
+   {key:"itl",label:"ITL (ms)",num:true},{key:"tps",label:"Decode tok/s",num:true},
+   {key:"mem",label:"Peak memory (GB)",num:true},
+   {key:"ar",label:"Arithmetic",num:true},{key:"rc",label:"Recall",num:true}],
+  P.map(p => ({ p, ttft: R[p].ttft_ms, itl: R[p].itl_ms, tps: R[p].generation_tps,
+                mem: R[p].peak_memory_gb, ar: Q[p].arithmetic + "%", rc: Q[p].recall + "%" })));
+</script>
+</body>
+</html>
