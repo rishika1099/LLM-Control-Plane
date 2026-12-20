@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Failure Minimizer</title>
+<link rel="stylesheet" href="viz.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div class="crumb">LLM Systems Portfolio / 08</div>
+    <h1>LLM Failure Minimizer</h1>
+    <p id="sub">Delta debugging (ddmin) with a <strong>live model as the oracle</strong>: shrink a genuinely failing prompt to the smallest set of segments that still reproduces the failure.</p>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card">
+    <h2>The failure being minimized</h2>
+    <p class="sub">real, checkable: the task asks for a bare number and the response is not it</p>
+    <div id="setup"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Prompt size: original vs minimal</h2>
+      <p class="sub">approximate tokens, per model</p>
+      <div id="c-size"></div>
+    </div>
+    <div class="card">
+      <h2>Oracle calls to converge</h2>
+      <p class="sub">each call is a real model invocation (majority-vote over samples, cached)</p>
+      <div id="c-calls"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Trigger isolated by ddmin</h2>
+    <p class="sub">the segments that survived minimization are the reproduction</p>
+    <div id="triggers"></div>
+  </div>
+
+  <div class="card" style="border-left:3px solid var(--s3)">
+    <h2>Side finding: position decides whether a conflict bites</h2>
+    <p class="sub" style="margin:0">With this same instruction placed <em>before</em> the few-shot examples, the full prompt did <strong>not</strong> fail at all: the examples re-taught the terse format and suppressed the conflict. Moving it after the examples made the failure reproduce on every model. Conflicting instructions are position-dependent, not merely present-or-absent.</p>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script>
+const D = window.DATA, C = window.Charts, R = D.results;
+const M = D.models.filter(m => R[m].reproduced);
+const short = m => m.split(":")[1] || m;
+document.getElementById("sub").innerHTML += ` Measured ${D.generated_at}.`;
+
+document.getElementById("setup").innerHTML =
+  `<table class="data">
+     <tr><td style="width:150px;color:var(--ink-muted)">task (always kept)</td><td>${D.task}</td></tr>
+     <tr><td style="color:var(--ink-muted)">passes when</td><td>response is exactly <code>${D.expected}</code></td></tr>
+     <tr><td style="color:var(--ink-muted)">verdict method</td><td>majority of ${D.samples_per_verdict} real samples per candidate subset</td></tr>
+   </table>`;
+
+const avgRed = M.reduce((s,m)=>s+R[m].reduction_pct,0)/M.length;
+const avgCalls = M.reduce((s,m)=>s+R[m].oracle_calls,0)/M.length;
+C.tiles(document.getElementById("tiles"), [
+  { k: "Data source", v: "Real", d: "live model oracle" },
+  { k: "Average reduction", v: avgRed.toFixed(1) + "%", d: "of prompt tokens removed", dir: "up" },
+  { k: "Segments in trigger", v: M.map(m=>R[m].min_segments).join(" / "), d: "down from " + R[M[0]].orig_segments },
+  { k: "Avg oracle calls", v: Math.round(avgCalls), d: "real model invocations per search" },
+]);
+
+C.groupedBar(document.getElementById("c-size"), {
+  labels: M.map(short),
+  series: [
+    { name: "original", values: M.map(m => R[m].orig_tokens) },
+    { name: "minimal", values: M.map(m => R[m].min_tokens), color: "var(--s2)" },
+  ], unit: "tokens",
+});
+C.bar(document.getElementById("c-calls"), {
+  labels: M.map(short), values: M.map(m => R[m].oracle_calls),
+  showValues: true, digits: 0, color: "var(--s5)",
+});
+
+const wrap = document.getElementById("triggers");
+M.forEach(m => {
+  const div = document.createElement("div");
+  div.style.marginBottom = "14px";
+  div.innerHTML = `<strong>${short(m)}</strong> <span class="pill warn">${R[m].orig_segments} segments to ${R[m].min_segments}</span>` +
+    "<table class='data' style='margin-top:6px'>" +
+    R[m].trigger.map(t => `<tr><td style='width:110px;color:var(--ink-muted)'>${t.role}</td><td>${t.text.replace(/</g,"&lt;")}</td></tr>`).join("") +
+    "</table>";
+  wrap.appendChild(div);
+});
+</script>
+</body>
+</html>
