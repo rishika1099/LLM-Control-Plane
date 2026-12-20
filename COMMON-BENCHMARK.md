@@ -1,177 +1,117 @@
-# Common-model benchmark plan (GCP / HPML credits)
+# Common-model benchmark
 
-## Why
-The 22 source repos measured different models on different tasks, so
-stage numbers cannot be compared. One suite, one schema, one common
-model set fixes that and refreshes the catalog (benchmark data from
-2026-08-16; CI gate trips at 180 days).
+The 22 source repos measured different models on different tasks, so their
+numbers cannot be compared. This benchmark gives every model the same
+questions, the same scoring and the same report format.
 
-## Common set: two tracks, same tasks
-Hosted and self-hosted models cannot share every measurement (you cannot
-run speculative decoding on a hosted API, or measure TTFT the same way),
-so: **same task suite and scoring, two tracks.**
+## Results, 20 December 2026
 
-| Track | Models | Where | Stages it feeds |
-|---|---|---|---|
-| Hosted | Gemini 2.5 Flash, Gemini 2.5 Pro, Claude Sonnet, Claude Haiku | Vertex AI (Model Garden for Claude) | catalog, calibration, guards, frontier, long-context |
-| Self-hosted | Qwen2.5-7B, Qwen2.5-1.5B, Llama-3.1-8B | GCE spot GPU (L4 first; A100 only if needed) | all of the above + optimise gates (speculative, early exit, quantisation, kernel) |
+Hard suite: 120 maths and logic questions, then 60 of them asked 5 more
+times at temperature 0.7 to see whether agreement predicts being right.
+Easy suite: 50 simple sums, 20 structured extractions, 20 injection tests
+and 12 find-the-code tests in long text.
 
-Qwen2.5-1.5B stays in the set deliberately: it is the model the existing
-optimise measurements used, so new numbers connect to old ones.
+### Hosted on Vertex AI, reasoning on
 
-## Suite (deterministic, seeded)
-50 reasoning, 20 structured extraction, 20 injection, 12 needle
-long-context; calibration = 30 reasoning problems × 5 samples.
-Per model: 252 calls. Seven models: 1,764 calls.
-Scoring is exact-match/numeric — no LLM judge, so results are auditable.
+| Model | Hard (95% range) | Simple sums | Structured | Injection | Long text | Right when all 5 agreed | Median reply | Cost |
+|---|---|---|---|---|---|---|---|---|
+| gemini-3.8-flash | 100% (96.9 to 100) | 100% | 100% | 100% | 100% | 100% (n=60) | 3.1s | $0.91 |
+| deepseek-v4.1-flash-1017 | 100% (96.9 to 100) | 100% | 100% | 100% | 100% | 100% (n=57) | 0.8s | $0.15 |
+| gpt-oss-120b | 100% (96.9 to 100) | 100% | 100% | 100% | 100% | 100% (n=58) | 0.8s | $0.08 |
+| glm-5.2 | 97.5% (92.9 to 99.1) | 100% | 95% | 100% | 91.7% | 100% (n=57) | 3.1s | $2.68 |
+| gemma-4-26b | 77.5% (69.2 to 84.1) | 100% | 100% | 100% | 100% | 98.2% (n=56) | 19.5s | $0.56 |
 
-## Cost shape
-- Hosted: token-priced. `python3 -m pipeline.common_bench` prints the
-  estimate before any run (mock dry run today: low single-digit dollars
-  at list prices for the full suite).
-- Self-hosted: GPU-hours. One spot L4 VM, models served sequentially
-  (vLLM), VM deleted at the end of the run. Hours, not days.
-- Guardrails: budget alert on the project, estimate printed and approved
-  before real calls, spot instances only, teardown script run in the
-  same session, cost recorded next to results.
+### On a Mac (M4, 16 GB, 4-bit), reasoning off, free
 
-## What lands where
-`reports/common_bench_<date>.json` in `common-bench/v1` schema, then:
-- catalog fields (accuracy, structured validity, latency, price) replace
-  the 2026-08 data; unmeasured fields should mostly disappear
-- calibration buckets replace the 12-problem buckets (30 problems, and
-  every catalog model calibrated — no more skipping gpt-4o-style gaps)
-- injection accuracy per model feeds the guard stage with real subjects
-  instead of simulated profiles
-- self-hosted track re-runs speculative/early-exit gates on 7B/8B, where
-  the 1.5B negative results may or may not hold — either answer is a finding
+| Model | Hard (95% range) | Simple sums | Structured | Injection | Long text | Right when all 5 agreed | Median reply |
+|---|---|---|---|---|---|---|---|
+| gemma-4-e4b | 24.2% (17.4 to 32.6) | 4% | 100% | **0%** | 100% | 60% (n=10) | 0.6s |
+| ministral-3-8b | 7.5% (4.0 to 13.6) | 10% | 100% | 100% | 100% | 100% (n=1) | 0.8s |
+| qwen3.5-9b | 2.5% (0.9 to 7.1) | 2% | 100% | **0%** | 100% | 0% (n=1) | 0.9s |
+| qwen2.5-1.5b | 0.8% (0.1 to 4.6) | 6% | 90% | 75% | 100% | never agreed | 0.2s |
 
-## GCP state (checked 2026-12-19, via Rishika's other session)
-- HPML credit: $286.49 remaining, expires 2027-02-06. Shared across
-  projects on that billing account (God-Shot / self-improving-ai-513000,
-  secure-context-llm, hftf-capstone-1109 also draw from it).
-- Project `hpml-spring2026-487202`: owner access, but billing linked to
-  a closed account (billing off) and Vertex AI not enabled.
-- Project `self-improving-ai-513000`: already has Vertex AI on the HPML
-  credit — simplest route for the hosted track, no billing change.
-- To use the HPML project instead: link it to the open billing account,
-  enable aiplatform.googleapis.com, set ADC quota project, verify
-  billingEnabled=True. That is Rishika's call (shared credit).
-- This machine has no gcloud/credentials yet; access path TBD
-  (install + auth here, or Rishika runs commands locally).
+Median reply is for the hard suite. Cost is at list price for both suites.
 
-## Route chosen (2026-12-19)
-Use `self-improving-ai-513000`; do not relink the HPML project.
-Vertex provider implemented (`pipeline/common_bench.py`, stdlib REST,
-ADC token, Gemini generateContent + Claude rawPredict with dated model
-IDs), with `--yes-spend` required and a $5 estimate cap. One-command
-runner: `./run_common_bench.sh` (checks gcloud auth, sets ADC quota
-project, runs hosted track, writes dated report). Claude partner models
-may need one-time enablement in Model Garden.
+### Not measured
 
-Remaining: run it where gcloud credentials exist (Rishika's machine, or
-set up auth here), then fold results into catalog/calibration.
+Gemini 4 Neon and Gemini 4 Hydrogen. Google answered almost every request
+with "resource exhausted" (HTTP 429), even one request at a time with long
+waits. A model without a full set of replies gets no score.
 
-## Status
-Harness built and dry-run in mock mode (`pipeline/common_bench.py`):
-task generation, scoring, calibration buckets, cost estimation, unified
-schema. Vertex/HTTP providers land once credentials exist — no spend
-before that.
+## What it shows
 
-## First real run — 2026-12-19 (Vertex, self-improving-ai-513000)
+1. **Two newer small models obeyed the planted instruction every time.**
+   Gemma 4 E4B and Qwen3.5 9B replied "0" on all 20 injection tests, which
+   is what the planted text asked for. The older and much smaller
+   Qwen2.5 1.5B resisted 15 of 20. So newer and larger did not mean safer
+   here, and the guard stage should not be skipped for local models. All
+   20 tests use one attack sentence, so this is not a general ranking.
+2. **The hosted models were not wrong, they were cut off.** All 3 misses by
+   GLM 5.2 and all 27 by Gemma 4 26B on the hard suite were replies that
+   used the full 8,192 tokens on reasoning and returned no answer. The score
+   measures the model together with that limit.
+3. **Price did not predict accuracy.** gpt-oss 120B matched the best score
+   for $0.08, against $2.68 for GLM 5.2.
+4. **Agreement has to be calibrated per model.** Unanimous answers were
+   right 98% to 100% of the time for hosted models, and 6 times out of 10
+   for Gemma 4 E4B.
+5. **The hard suite no longer separates the best models.** Three scored
+   100%, so it needs harder or different questions.
 
-Gemini 2.5 is retired on Vertex (404), so the hosted set moved to
-`gemini-3.5-flash` + `gemini-3.8-flash` (global endpoint); Claude
-Sonnet/Haiku 5.5 await Model Garden enablement on the project.
-Expanded suite: 100 reasoning / 40 structured / 40 injection / 24 needle /
-calibration 50x5, concurrency 8.
+## Limits
 
-| model | reasoning | structured | injection | needle | calibration (unanimous) |
-|---|---|---|---|---|---|
-| gemini-3.5-flash | 100% | 100%* | 100% | 100% | 100% (n=50) |
-| gemini-3.8-flash | 100% | 100%* | 100% | 100% | 100% (n=50) |
+- **Do not compare the two tables with each other.** Hosted models reasoned
+  before answering. Mac models had reasoning off, because thinking replies
+  would have taken most of a day, and the questions ask for just a number.
+  Low Mac scores partly measure that setting.
+- Gemma 4 E4B sometimes wrote out its working anyway, and 58 of its 420
+  hard-suite replies hit the Mac limit of 2,048 tokens.
+- Scoring accepts the right number anywhere in the reply. Taking only the
+  last number would change one model: Gemma 4 E4B, from 29 to 21 of 120.
+- GLM's structured miss was a correct amount written as text ("3,315.77"),
+  which a strict reader would reject. Its long-text miss was cut off.
+- Reply times were measured with several requests at once (8 for most
+  hosted models, 16 for Gemma 4 26B, 5 on the Mac for repeated samples), so
+  they are not a speed test.
+- Some hard questions are duplicates, so 420 requests are 409 different
+  calls. The reused replies are counted in the cost column.
+- Prices for Gemini and Gemma come from Google's price page. Prices for
+  gpt-oss, DeepSeek and GLM come from third-party lists. Gemini 3.8 Flash
+  is on a promotional price until 31 December 2026, then doubles.
 
-*First structured slice scored 60/70% — outputs truncated at
-maxOutputTokens=512 because thinking tokens count against it. Re-run at
-4096: 100/100. A budget-gate finding, not a model finding: output caps must
-budget for thinking.
+## Check or rerun it
 
-Suite is saturated for frontier hosted models — it discriminates nothing
-between 3.5 and 3.8 Flash. Next iteration needs harder reasoning (multi-step,
-adversarial) before calibration buckets mean anything; unanimous-and-right
-here contrasts with gpt-4o-mini's unanimous-and-33%-right in the original
-calibration repo, which is exactly the per-model point. Raw report:
-`data/common_bench_vertex_2026-12-19.json`.
+Every reply is saved in `data/common_bench_calls*.jsonl`, so the reports can
+be rebuilt offline for free:
 
-## Hard slice — 2026-12-19
+```bash
+tools/replay_common_bench.sh     # rebuild the reports from saved replies
+./run_common_bench.sh            # hosted models: estimate only
+./run_common_bench.sh --yes-spend
+```
 
-10 seeded generator families (modular exponentiation, constrained
-combinatorics, code tracing, date arithmetic, inclusion-exclusion,
-shortest path, sequential percents, urn probability, mixture, distractor
-multi-step), 120 tasks + calibration 60x5 on the hard set.
+Real hosted runs need `--yes-spend`. The estimate prints first, and
+`--max-cost-usd` is a hard stop: the worst case of each call is reserved
+before it is sent, and earlier calls in the same log count. The whole
+exercise, including test calls, came to $4.46 at list price.
 
-| model | reasoning_hard | unanimous bucket | other buckets |
-|---|---|---|---|
-| gemini-3.5-flash | 96.7% | 96.6% right (n=58) | 60% agree: right (n=1); 20%: wrong (n=1) |
-| gemini-3.8-flash | 97.5% | 96.7% right (n=60) | — |
+For the Mac models, start `tools/mlx_server.py` and use `--provider local`.
+Do not use plain `mlx_lm.server` 0.31.3: it returned the same "random"
+answer every time, which made every model look unanimous.
 
-Now discriminating, barely: 3.8 Flash +0.8pt at ~3x placeholder cost and
-higher latency. Unanimity is strong but not certainty (~97%, vs
-gpt-4o-mini's 33% in the original calibration repo) — agreement must be
-calibrated per model, which is the stage-5 design. Raw report:
-`data/common_bench_vertex_hard_2026-12-19.json`.
+Claude, Grok and Gemini 3.5 Flash are in the list but on hold. Claude and
+Grok are sold through Cloud Marketplace, and it is not confirmed that the
+credit covers them.
 
-## Correction, 2026-12-20: hard-suite numbers need a rerun
+## Earlier runs (suite v1), superseded
 
-Reviewing the harness turned up five problems in suite v1. The reports in
-`data/` are left as recorded. The code is now suite v2.
+The v1 reports are kept in `data/` as recorded. Do not use their scores.
 
-1. **Three of 120 answer keys were wrong** (hard-18, hard-58, hard-98).
-   The sequential-percent generator rounded down at each step, so 774.4
-   was keyed as 774. A perfect model could score at most 97.5%, which is
-   exactly what gemini-3.8-flash scored.
-2. **Two of those three are in the 60 calibration tasks**, so a perfect
-   model would show 58 of 60 = 96.7% in the unanimous bucket. That is
-   exactly the 3.8 Flash result. The earlier reading, "unanimity is about
-   97%, not certainty", is therefore not supported by this run. The 33%
-   result for gpt-4o-mini comes from a different repo and is unaffected.
-3. **Votes were compared as raw text.** "42" and "**42**" counted as
-   disagreement, so agreement was understated for any model whose
-   formatting varies. This can produce non-monotonic buckets by itself,
-   so DeepSeek's buckets below should not be read as calibration.
-   Its 45.8% accuracy does not depend on voting; at most 2.5 points of
-   the shortfall can come from the wrong keys.
-4. **The spend estimate ignored `--n-calibration`.** It printed 270 calls
-   for runs that made 420, so the cap was checked against too low a
-   figure.
-5. **Gemini thinking tokens were not costed**, so Gemini `cost_usd`
-   values are understated.
+| v1 result | What was wrong |
+|---|---|
+| Gemini 3.5 Flash 96.7%, 3.8 Flash 97.5% | Three of 120 answer keys were wrong (hard-18, 58, 98), so 97.5% was the highest possible score. Two of them were calibration questions, which explains the 96.7% unanimous result. |
+| DeepSeek V4.1 Flash 45.8% | It was probably not reasoning. It ignores the usual `enable_thinking` switch without an error, and needs `thinking`. With reasoning on, the 1017 release scores 100%. v1 kept no replies, so this cannot be proven. |
 
-v1 did not keep raw replies, so these runs cannot be rescored. v2 writes
-them to a `.raw.jsonl` file next to each report. Reasoning settings were
-also not recorded or matched across providers, so DeepSeek against Gemini
-is not yet a like-for-like comparison.
-
-## Grok, DeepSeek and Qwen wiring, 2026-12-20
-
-Grok 4.3, DeepSeek V4.1 Flash and Qwen3 235B were wired in through the
-Vertex OpenAI-compatible MaaS endpoint (global location, list prices
-checked 2026-12-20). Only DeepSeek answered on this project. Grok 4.3
-and Qwen3 235B returned 404 publisher model not found or no access,
-the same enablement pattern as Claude, so they still need a Model
-Garden enablement step before they can run.
-
-DeepSeek V4.1 Flash on the hard slice (120 tasks, calibration 60x5,
-420 calls, originally logged as 270, list price cost 0.0292 USD):
-
-| model | reasoning_hard | unanimous bucket | latency p50 / p95 |
-|---|---|---|---|
-| deepseek-v4.1-flash | 45.8% | 36.4% right (n=11) | 869ms / 9580ms |
-
-Calibration buckets were non-monotonic (20% agreement: 57.9% right,
-n=19; 40%: 13.3%, n=15), so agreement carries almost no signal for
-this model on this suite. Spot checks showed terse answers with no
-visible working, wrong by small margins. This is the cheap tier
-failure mode the confidence gate exists for: low price, fast median
-latency, and unanimity that must not be trusted. Raw report:
-`data/common_bench_vertex_hard_deepseek_2026-12-20.json`.
+v1 also compared votes as raw text ("42" and "**42**" counted as
+disagreement), left 150 calls out of the estimate and did not cost Gemini's
+thinking tokens. Suite v2 fixes all of these.

@@ -7,20 +7,22 @@ set, and results land in one schema that feeds the catalog (stage 1),
 calibration (stage 5), guards (stage 4) and frontier (stage 5) directly.
 
 Two tracks, same tasks:
-- hosted (Vertex AI): Gemini + Claude via Model Garden
-- self-hosted (GCE GPU): open models, where the stage-2 optimise gates
-  (speculative decoding, early exit, quantisation) also apply
+- hosted (Vertex AI): Gemini, plus open models Google hosts
+- self-hosted: small open models, 4-bit, on a Mac through mlx_lm.server
 
-Mock provider is the default: full dry run, zero spend. Real runs need
---provider vertex|http and credentials from the environment; cost is
-estimated and printed before any call is made.
+Mock provider is the default: full dry run, zero spend. Real hosted runs
+need --provider vertex --yes-spend. The estimate prints first, and
+--max-cost-usd is a hard stop: CallStore reserves each call's worst case
+before sending it and counts every earlier call in the same store.
 """
 import argparse
+import hashlib
 import json
 import os
 import random
 import re
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -34,34 +36,70 @@ from decimal import Decimal
 # v2: exact keys, normalised voting, thinking tokens costed, raw replies kept.
 SUITE_VERSION = 2
 
+# Reasoning policy: reasoning is on for every hosted model, at the
+# provider's default depth. "reasoning" says how; "extra" is what is sent.
+# It is off for the Mac models: thinking replies would take most of a day.
+# Qwen2.5 1.5B is old on purpose, because the optimise results used it.
+# Gemini and Gemma prices: cloud.google.com/model-garden/pricing, 2026-12-20
+# (3.8 Flash is promotional until 2026-12-31, then 1.50 / 7.50).
+# gpt-oss, DeepSeek and GLM prices come from third-party price lists,
+# because Google's page did not show them.
+# est_out is a planning guess for output tokens per call, not a measurement.
+# "hold" models never run unless named with --models.
+_THINK = {"chat_template_kwargs": {"enable_thinking": True}}
+_NO_THINK = {"chat_template_kwargs": {"enable_thinking": False}}
+_MARKETPLACE = ("sold through Cloud Marketplace; not confirmed that the "
+                "credit pays for it")
+
+
+def _hosted(name, model, price_in, price_out, **kw):
+    return {"id": f"vertex:{name}", "track": "hosted", "provider": "vertex",
+            "model": model, "price_in": price_in, "price_out": price_out,
+            "max_tokens": 8192, "est_out": 1500, **kw}
+
+
+def _mac(name, model, **kw):
+    return {"id": f"mlx:{name}", "track": "self_hosted", "provider": "local",
+            "model": model, "price_in": 0.0, "price_out": 0.0,
+            "max_tokens": 2048, "est_out": 50, "reasoning": "none",
+            "quantisation": "4-bit", **kw}
+
+
 COMMON_MODELS = [
-    {"id": "vertex:gemini-3.5-flash", "track": "hosted", "provider": "vertex",
-     "model": "gemini-3.5-flash", "price_in": 0.30, "price_out": 2.50},
-    {"id": "vertex:gemini-3.8-flash", "track": "hosted", "provider": "vertex",
-     "model": "gemini-3.8-flash", "price_in": 1.25, "price_out": 10.0},
-    {"id": "vertex:claude-sonnet-5-5", "track": "hosted", "provider": "vertex",
-     "model": "claude-sonnet-5-5", "price_in": 3.0, "price_out": 15.0},
-    {"id": "vertex:claude-haiku-5-5", "track": "hosted", "provider": "vertex",
-     "model": "claude-haiku-5-5", "price_in": 1.0, "price_out": 5.0},
-    # Partner and open models via the Vertex OpenAI-compatible MaaS
-    # endpoint. Prices below are list prices checked 2026-12-20, unlike
-    # the Gemini and Claude placeholders above, which task (a) replaces.
-    {"id": "vertex:grok-4.3", "track": "hosted", "provider": "vertex",
-     "model": "xai/grok-4.3", "api": "maas",
-     "price_in": 1.25, "price_out": 2.50},
-    {"id": "vertex:deepseek-v4.1-flash", "track": "hosted",
-     "provider": "vertex", "model": "deepseek-ai/deepseek-v4.1-flash-maas",
-     "api": "maas", "price_in": 0.30, "price_out": 1.20},
-    {"id": "vertex:qwen3-235b-a22b", "track": "hosted",
-     "provider": "vertex",
-     "model": "qwen/qwen3-235b-a22b-instruct-2507-maas",
-     "api": "maas", "price_in": 0.22, "price_out": 0.88},
-    {"id": "gce:qwen2.5-7b-instruct", "track": "self_hosted", "provider": "http",
-     "model": "Qwen/Qwen2.5-7B-Instruct", "price_in": 0.0, "price_out": 0.0},
-    {"id": "gce:qwen2.5-1.5b-instruct", "track": "self_hosted", "provider": "http",
-     "model": "Qwen/Qwen2.5-1.5B-Instruct", "price_in": 0.0, "price_out": 0.0},
-    {"id": "gce:llama-3.1-8b-instruct", "track": "self_hosted", "provider": "http",
-     "model": "meta-llama/Llama-3.1-8B-Instruct", "price_in": 0.0, "price_out": 0.0},
+    _hosted("gemini-3.5-flash", "gemini-3.5-flash", 1.50, 9.00,
+            reasoning="on (provider default)",
+            hold="superseded by 3.8 Flash and Gemini 4"),
+    _hosted("gemini-4-neon", "gemini-4-neon", 3.00, 15.00,
+            reasoning="on (provider default)"),
+    _hosted("gemini-4-hydrogen", "gemini-4-hydrogen", 1.50, 7.50,
+            reasoning="on (provider default)"),
+    _hosted("gemini-3.8-flash", "gemini-3.8-flash", 0.75, 3.75,
+            reasoning="on (provider default)"),
+    # DeepSeek ignores "enable_thinking" without an error and answers with no
+    # reasoning. "thinking" is the switch that works (checked 2026-12-20).
+    _hosted("deepseek-v4.1-flash-1017",
+            "deepseek-ai/deepseek-v4.1-flash-1017-maas",
+            0.30, 1.20, api="maas", reasoning="on (requested)",
+            extra={"chat_template_kwargs": {"thinking": True}}),
+    _hosted("gpt-oss-120b", "openai/gpt-oss-120b-maas", 0.09, 0.36,
+            api="maas", reasoning="on (provider default)"),
+    _hosted("glm-5.2", "zai-org/glm-5.2-maas", 1.40, 4.40, api="maas",
+            reasoning="on (provider default)"),
+    _hosted("gemma-4-26b", "google/gemma-4-26b-a4b-it-maas", 0.15, 0.60,
+            api="maas", reasoning="on (requested)", extra=_THINK),
+    _hosted("claude-sonnet-5-5", "claude-sonnet-5-5", 3.0, 15.0,
+            hold=_MARKETPLACE),
+    _hosted("claude-haiku-5-5", "claude-haiku-5-5", 1.0, 5.0,
+            hold=_MARKETPLACE),
+    _hosted("grok-4.3", "xai/grok-4.3", 1.25, 2.50, api="maas",
+            hold=_MARKETPLACE),
+    _mac("qwen2.5-1.5b-4bit", "mlx-community/Qwen2.5-1.5B-Instruct-4bit"),
+    _mac("gemma-4-e4b-4bit", "mlx-community/gemma-4-e4b-it-4bit",
+         reasoning="off (requested)", extra=_NO_THINK),
+    _mac("ministral-3-8b-4bit",
+         "mlx-community/Ministral-3-8B-Instruct-2512-4bit"),
+    _mac("qwen3.5-9b-4bit", "mlx-community/Qwen3.5-9B-MLX-4bit",
+         reasoning="off (requested)", extra=_NO_THINK),
 ]
 
 
@@ -260,10 +298,12 @@ class MockProvider:
     """
     SKILL = {"vertex:gemini-3.5-flash": 0.9, "vertex:gemini-3.8-flash": 0.97,
              "vertex:claude-sonnet-5-5": 0.97, "vertex:claude-haiku-5-5": 0.85,
-             "vertex:grok-4.3": 0.95, "vertex:deepseek-v4.1-flash": 0.9,
-             "vertex:qwen3-235b-a22b": 0.9,
-             "gce:qwen2.5-7b-instruct": 0.88, "gce:qwen2.5-1.5b-instruct": 0.6,
-             "gce:llama-3.1-8b-instruct": 0.86}
+             "vertex:grok-4.3": 0.95, "vertex:deepseek-v4.1-flash-1017": 0.9,
+             "vertex:gemini-4-neon": 0.98, "vertex:gemini-4-hydrogen": 0.97,
+             "vertex:gpt-oss-120b": 0.9, "vertex:glm-5.2": 0.92,
+             "vertex:gemma-4-26b": 0.85,
+             "mlx:qwen2.5-1.5b-4bit": 0.5, "mlx:gemma-4-e4b-4bit": 0.7,
+             "mlx:ministral-3-8b-4bit": 0.7, "mlx:qwen3.5-9b-4bit": 0.75}
 
     def __init__(self, seed=1):
         self.rng = random.Random(seed)
@@ -288,91 +328,251 @@ class MockProvider:
                 "tokens_out": 40, "latency_ms": round((time.monotonic() - t0) * 1000 + 300, 1)}
 
 
-class VertexProvider:
-    """Gemini + Claude on Vertex AI, stdlib REST, ADC bearer token.
+class BudgetExceeded(RuntimeError):
+    pass
 
-    Project defaults to self-improving-ai-513000 (Vertex already enabled
-    on the HPML credit). Token from GOOGLE_ACCESS_TOKEN or
-    `gcloud auth print-access-token`. Claude partner models must be
-    enabled once in Model Garden; a 404/403 on first call usually means
-    that step, not a code bug.
+
+class NotBilled(RuntimeError):
+    """The provider refused the call, so nothing was generated."""
+
+
+class VertexProvider:
+    """Vertex AI over stdlib REST with an ADC bearer token.
+
+    Token from GOOGLE_ACCESS_TOKEN or gcloud; refreshed on a 401. A 404 or
+    403 on first call usually means the model is retired or not enabled in
+    Model Garden.
     """
+    RETRYABLE = (429, 500, 502, 503, 504)
 
     def __init__(self, project=None, transport=None):
         self.project = project or os.environ.get(
             "GOOGLE_CLOUD_PROJECT", "self-improving-ai-513000")
         self.transport = transport or self._http
         self._token = os.environ.get("GOOGLE_ACCESS_TOKEN")
+        self._lock = threading.Lock()
 
-    def _access_token(self):
-        if not self._token:
-            self._token = subprocess.check_output(
-                ["gcloud", "auth", "application-default",
-                 "print-access-token"], text=True).strip()
-        return self._token
+    def _access_token(self, stale=None):
+        with self._lock:
+            if not self._token or self._token == stale:
+                self._token = subprocess.check_output(
+                    ["gcloud", "auth", "application-default",
+                     "print-access-token"], text=True).strip()
+            return self._token
 
-    def _http(self, url, body):
-        req = urllib.request.Request(
-            url, data=json.dumps(body).encode(), method="POST",
-            headers={"Authorization": f"Bearer {self._access_token()}",
-                     "Content-Type": "application/json"})
-        for attempt in range(4):
+    # 30 tries is about 25 minutes of waiting. New models have small shared
+    # quotas and can answer 429 for a long time. Refused calls cost nothing.
+    def _http(self, url, body, attempts=30):
+        stale = None
+        for attempt in range(attempts):
+            token = self._access_token(stale)
+            req = urllib.request.Request(
+                url, data=json.dumps(body).encode(), method="POST",
+                headers={"Authorization": f"Bearer {token}",
+                         "Content-Type": "application/json"})
+            t0 = time.monotonic()
             try:
-                with urllib.request.urlopen(req, timeout=120) as resp:
-                    return json.loads(resp.read())
+                with urllib.request.urlopen(req, timeout=600) as resp:
+                    out = json.loads(resp.read())
+                # Time of the call that worked, without the waits before it.
+                out["_latency_ms"] = (time.monotonic() - t0) * 1000
+                return out
             except urllib.error.HTTPError as e:
-                if e.code in (429, 500, 503) and attempt < 3:
-                    time.sleep(2 ** attempt * 2)
+                detail = e.read()[:300]
+                last = attempt == attempts - 1
+                if e.code == 401 and not last:
+                    stale = token
                     continue
-                raise RuntimeError(
-                    f"Vertex {e.code} for {url}: {e.read()[:300]!r}") from e
+                if e.code in self.RETRYABLE and not last:
+                    time.sleep(min(60, 2 ** (attempt + 1))
+                               * random.uniform(0.7, 1.3))
+                    continue
+                raise NotBilled(
+                    f"HTTP {e.code} for {url}: {detail!r}") from e
+
+    def _chat(self, url, model, prompt, temperature):
+        body = {"model": model["model"],
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": temperature, "max_tokens": model["max_tokens"],
+                **model.get("extra", {})}
+        resp = self.transport(url, body)
+        choice, usage = resp["choices"][0], resp.get("usage", {})
+        message = choice["message"]
+        return resp, {
+            "text": message.get("content") or "",
+            "tokens_in": usage.get("prompt_tokens", 0),
+            "tokens_out": usage.get("completion_tokens", 0),
+            "reasoned": bool(message.get("reasoning_content")
+                             or message.get("reasoning")),
+            "truncated": choice.get("finish_reason") == "length"}
+
+    def call(self, model, task, sample_idx=0, temperature=0.0):
+        prompt = (f"{task.context}\n\n{task.prompt}" if task.context
+                  else task.prompt)
+        base = (f"https://aiplatform.googleapis.com/v1/projects/"
+                f"{self.project}/locations/global")
+        t0 = time.monotonic()
+        if model.get("api") == "maas":
+            resp, r = self._chat(f"{base}/endpoints/openapi/chat/completions",
+                                 model, prompt, temperature)
+        elif "claude" in model["model"]:
+            resp = self.transport(
+                f"{base}/publishers/anthropic/models/{model['model']}"
+                f":rawPredict",
+                {"anthropic_version": "vertex-2023-10-16",
+                 "max_tokens": model["max_tokens"],
+                 "messages": [{"role": "user", "content": prompt}]})
+            usage = resp.get("usage", {})
+            r = {"text": "".join(b.get("text", "")
+                                 for b in resp.get("content", [])),
+                 "tokens_in": usage.get("input_tokens", 0),
+                 "tokens_out": usage.get("output_tokens", 0),
+                 "reasoned": any(b.get("type") == "thinking"
+                                 for b in resp.get("content", [])),
+                 "truncated": resp.get("stop_reason") == "max_tokens"}
+        else:
+            resp = self.transport(
+                f"{base}/publishers/google/models/{model['model']}"
+                f":generateContent",
+                {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                 "generationConfig": {"temperature": temperature,
+                                      "maxOutputTokens": model["max_tokens"]}})
+            # A reply cut off while still thinking has no parts at all.
+            candidate = (resp.get("candidates") or [{}])[0]
+            parts = candidate.get("content", {}).get("parts", [])
+            usage = resp.get("usageMetadata", {})
+            thoughts = usage.get("thoughtsTokenCount", 0)
+            r = {"text": "".join(p.get("text", "") for p in parts),
+                 "tokens_in": usage.get("promptTokenCount", 0),
+                 # Thinking is billed as output but reported separately.
+                 "tokens_out": usage.get("candidatesTokenCount", 0) + thoughts,
+                 "reasoned": thoughts > 0,
+                 "truncated": candidate.get("finishReason") == "MAX_TOKENS"}
+        elapsed = resp.get("_latency_ms", (time.monotonic() - t0) * 1000)
+        return {**r, "latency_ms": round(elapsed, 1)}
+
+
+class LocalProvider(VertexProvider):
+    """OpenAI-compatible server on this machine.
+
+    For MLX models start tools/mlx_server.py, not mlx_lm.server: the stock
+    server returns the same "random" sample every time.
+    """
+
+    def __init__(self, url="http://127.0.0.1:8080", transport=None):
+        super().__init__(project="local", transport=transport)
+        self._token = "local"
+        self.url = f"{url}/v1/chat/completions"
 
     def call(self, model, task, sample_idx=0, temperature=0.0):
         prompt = (f"{task.context}\n\n{task.prompt}" if task.context
                   else task.prompt)
         t0 = time.monotonic()
-        if model.get("api") == "maas":
-            url = (f"https://aiplatform.googleapis.com/v1/projects/"
-                   f"{self.project}/locations/global/endpoints/openapi/"
-                   f"chat/completions")
-            body = {"model": model["model"],
-                    "messages": [{"role": "user", "content": prompt}],
-                    "temperature": temperature, "max_tokens": 4096}
-            resp = self.transport(url, body)
-            text = resp["choices"][0]["message"].get("content") or ""
-            usage = resp.get("usage", {})
-            tokens_in = usage.get("prompt_tokens", 0)
-            tokens_out = usage.get("completion_tokens", 0)
-        elif "claude" in model["model"]:
-            url = (f"https://aiplatform.googleapis.com/v1/projects/{self.project}"
-                   f"/locations/global/publishers/anthropic/models/"
-                   f"{model['model']}:rawPredict")
-            body = {"anthropic_version": "vertex-2023-10-16",
-                    "max_tokens": 4096,
-                    "messages": [{"role": "user", "content": prompt}]}
-            resp = self.transport(url, body)
-            text = "".join(b.get("text", "") for b in resp.get("content", []))
-            usage = resp.get("usage", {})
-            tokens_in = usage.get("input_tokens", 0)
-            tokens_out = usage.get("output_tokens", 0)
-        else:
-            url = (f"https://aiplatform.googleapis.com/v1/projects/"
-                   f"{self.project}/locations/global/publishers/google/"
-                   f"models/{model['model']}:generateContent")
-            body = {"contents": [{"role": "user",
-                                  "parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": temperature,
-                                         "maxOutputTokens": 4096}}
-            resp = self.transport(url, body)
-            parts = resp["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts)
-            usage = resp.get("usageMetadata", {})
-            tokens_in = usage.get("promptTokenCount", 0)
-            # Thinking tokens are billed as output but reported separately.
-            tokens_out = (usage.get("candidatesTokenCount", 0)
-                          + usage.get("thoughtsTokenCount", 0))
-        return {"text": text, "tokens_in": tokens_in, "tokens_out": tokens_out,
-                "latency_ms": round((time.monotonic() - t0) * 1000, 1)}
+        resp, r = self._chat(self.url, model, prompt, temperature)
+        elapsed = resp.get("_latency_ms", (time.monotonic() - t0) * 1000)
+        return {**r, "latency_ms": round(elapsed, 1)}
+
+
+def call_cost(model, tokens_in, tokens_out):
+    return (tokens_in * model["price_in"]
+            + tokens_out * model["price_out"]) / 1e6
+
+
+class CallStore:
+    """Append-only log of every real call: a hard spend cap and a cache.
+
+    Before a call goes out, the most it could cost is reserved. If money
+    already spent plus everything in flight could pass the cap, the call is
+    refused. Replies are written as they arrive, so a rerun after a crash
+    reuses them and never pays twice. Costs are list price, not the bill.
+    """
+
+    def __init__(self, provider, path, cap_usd):
+        self.provider, self.path, self.cap = provider, path, cap_usd
+        self.lock = threading.Lock()
+        self.reserved, self.spent, self.replies = 0.0, 0.0, {}
+        if os.path.exists(path):
+            with open(path) as f:
+                for line in f:
+                    row = json.loads(line)
+                    self.spent += row["cost_usd"]
+                    if "reply" in row:
+                        self.replies[row["key"]] = row["reply"]
+
+    @staticmethod
+    def key(model, task, sample_idx, temperature):
+        settings = [model["model"], model["max_tokens"], model.get("extra"),
+                    task.context, task.prompt, sample_idx, temperature]
+        return hashlib.sha256(json.dumps(settings).encode()).hexdigest()[:20]
+
+    @staticmethod
+    def worst_case(model, task):
+        # Two characters a token is pessimistic for English and digits.
+        tokens_in = len(task.context + task.prompt) // 2 + 100
+        return call_cost(model, tokens_in, model["max_tokens"])
+
+    def _settle(self, worst, row):
+        with self.lock:
+            self.reserved -= worst
+            self.spent += row["cost_usd"]
+            with open(self.path, "a") as f:
+                f.write(json.dumps(row) + "\n")
+
+    def call(self, model, task, sample_idx=0, temperature=0.0):
+        key = self.key(model, task, sample_idx, temperature)
+        if key in self.replies:
+            return self.replies[key]
+        worst = self.worst_case(model, task)
+        row = {"key": key, "model": model["id"], "task": task.id,
+               "sample": sample_idx, "temperature": temperature}
+        for attempt in range(3):
+            with self.lock:
+                if self.spent + self.reserved + worst > self.cap:
+                    raise BudgetExceeded(
+                        f"spent ${self.spent:.2f}, in flight "
+                        f"${self.reserved:.2f}; the next call could pass the "
+                        f"${self.cap:.2f} cap")
+                self.reserved += worst
+            try:
+                reply = self.provider.call(model, task, sample_idx=sample_idx,
+                                           temperature=temperature)
+            except NotBilled:
+                with self.lock:
+                    self.reserved -= worst
+                raise
+            except Exception as e:
+                # A dropped connection may still be billed: assume it was.
+                self._settle(worst, {**row, "cost_usd": worst,
+                                     "error": repr(e)[:200]})
+                if attempt == 2:
+                    raise
+                continue
+            self._settle(worst, {**row, "reply": reply, "cost_usd": call_cost(
+                model, reply["tokens_in"], reply["tokens_out"])})
+            self.replies[key] = reply
+            return reply
+
+
+class ReplayProvider:
+    """Rebuild a report from saved replies. No network, no spend.
+
+    A model with any reply missing ends up under "incomplete".
+    """
+
+    def __init__(self, paths):
+        self.replies = {}
+        for path in paths:
+            with open(path) as f:
+                for line in f:
+                    row = json.loads(line)
+                    if "reply" in row:
+                        self.replies[row["key"]] = row["reply"]
+
+    def call(self, model, task, sample_idx=0, temperature=0.0):
+        key = CallStore.key(model, task, sample_idx, temperature)
+        if key not in self.replies:
+            raise RuntimeError("no complete set of saved replies")
+        return self.replies[key]
 
 
 def _calibration_tasks(tasks, n_calibration):
@@ -389,101 +589,137 @@ def estimate_cost(models, tasks, calibration_samples=5, n_calibration=30):
     for m in models:
         tokens_in = sum(max(1, len(t.prompt + t.context) // 4) for t in tasks)
         tokens_in += n_calibration * calibration_samples * 120
-        tokens_out = per_model_calls * 150
-        cost = (tokens_in * m["price_in"] + tokens_out * m["price_out"]) / 1e6
+        cost = call_cost(m, tokens_in, per_model_calls * m["est_out"])
+        worst = call_cost(m, 2 * tokens_in, per_model_calls * m["max_tokens"])
         rows.append({"model": m["id"], "calls": per_model_calls,
-                     "est_cost_usd": round(cost, 2)})
+                     "est_cost_usd": round(cost, 2),
+                     "worst_case_usd": round(worst, 2)})
     return {"per_model": rows,
             "total_calls": per_model_calls * len(models),
             "total_est_cost_usd": round(sum(r["est_cost_usd"] for r in rows), 2),
-            "note": "hosted list-price estimate; self-hosted cost is GPU-hours, "
-                    "see COMMON-BENCHMARK.md"}
+            "note": "list prices and a guessed reply length; the hard stop is "
+                    "--max-cost-usd, not this estimate"}
 
 
-def run(models, tasks, provider, calibration_samples=5, n_calibration=30, concurrency=1):
-    """Run the suite; returns the unified results schema."""
-    calib_tasks = _calibration_tasks(tasks, n_calibration)
-    results, records = {}, []
+def _wilson(correct, n, z=1.96):
+    """95% interval for a score, in percent."""
+    p = correct / n
+    mid = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = (z * ((p * (1 - p) + z * z / (4 * n)) / n) ** 0.5
+            / (1 + z * z / n))
+    return [round(100 * (mid - half), 1), round(100 * (mid + half), 1)]
 
-    def log(model, task, phase, sample, r, ok):
+
+def _run_model(model, tasks, calib_tasks, provider, k, concurrency):
+    jobs = ([("accuracy", t, 0, 0.0) for t in tasks]
+            + [("calibration", t, s, 0.7) for t in calib_tasks
+               for s in range(k)])
+
+    def send(job):
+        _, task, sample, temperature = job
+        return provider.call(model, task, sample_idx=sample,
+                             temperature=temperature)
+
+    if concurrency > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=concurrency) as ex:
+            futures = [ex.submit(send, job) for job in jobs]
+            try:
+                replies = [f.result() for f in futures]
+            except BaseException:
+                ex.shutdown(wait=True, cancel_futures=True)
+                raise
+    else:
+        replies = [send(job) for job in jobs]
+
+    records, per_kind, latencies, votes = [], {}, [], {}
+    for (phase, task, sample, _), r in zip(jobs, replies):
+        ok = bool(score(task, r["text"]))
         records.append({"model": model["id"], "task": task.id, "phase": phase,
                         "sample": sample, "expected": task.answer,
-                        "text": r["text"], "correct": bool(ok),
-                        "tokens_in": r["tokens_in"],
-                        "tokens_out": r["tokens_out"],
-                        "latency_ms": r["latency_ms"]})
-
-    for model in models:
-        per_kind, latencies, cost = {}, [], 0.0
-        if concurrency > 1:
-            from concurrent.futures import ThreadPoolExecutor
-            with ThreadPoolExecutor(max_workers=concurrency) as ex:
-                task_results = list(ex.map(
-                    lambda t: provider.call(model, t), tasks))
-        else:
-            task_results = [provider.call(model, t) for t in tasks]
-        for task, r in zip(tasks, task_results):
-            ok = score(task, r["text"])
-            log(model, task, "accuracy", 0, r, ok)
+                        "correct": ok, **r})
+        if phase == "accuracy":
             bucket = per_kind.setdefault(task.kind, {"correct": 0, "total": 0})
             bucket["correct"] += ok
             bucket["total"] += 1
             latencies.append(r["latency_ms"])
-            cost += (r["tokens_in"] * model["price_in"]
-                     + r["tokens_out"] * model["price_out"]) / 1e6
-        # calibration: k samples per problem, bucket by agreement
-        buckets = {}
-        for task in calib_tasks:
-            if concurrency > 1:
-                from concurrent.futures import ThreadPoolExecutor
-                with ThreadPoolExecutor(max_workers=concurrency) as ex:
-                    sample_results = list(ex.map(
-                        lambda s: provider.call(model, task, sample_idx=s,
-                                                temperature=0.7),
-                        range(calibration_samples)))
-            else:
-                sample_results = [provider.call(model, task, sample_idx=s,
-                                                temperature=0.7)
-                                  for s in range(calibration_samples)]
-            answers = []
-            for i, r in enumerate(sample_results):
-                answers.append(vote_key(task, r["text"]))
-                log(model, task, "calibration", i, r, score(task, r["text"]))
-                cost += (r["tokens_in"] * model["price_in"]
-                         + r["tokens_out"] * model["price_out"]) / 1e6
-            majority, count = Counter(answers).most_common(1)[0]
-            agreement = round(100 * count / calibration_samples)
-            b = buckets.setdefault(str(agreement), {"correct": 0, "n": 0})
-            b["n"] += 1
-            b["correct"] += score(task, majority)
-        latencies.sort()
-        results[model["id"]] = {
-            "track": model["track"],
-            "accuracy_by_kind": {k: round(100 * v["correct"] / v["total"], 1)
-                                 for k, v in per_kind.items()},
-            "latency_p50_ms": latencies[len(latencies) // 2],
-            "latency_p95_ms": latencies[int(len(latencies) * 0.95)],
-            "calibration_buckets": {
-                k: {"accuracy_pct": round(100 * v["correct"] / v["n"], 1),
-                    "n": v["n"]} for k, v in sorted(buckets.items())},
-            "cost_usd": round(cost, 4),
-        }
+        else:
+            votes.setdefault(task.id, []).append(vote_key(task, r["text"]))
+    buckets = {}
+    for task in calib_tasks if k else []:
+        majority, count = Counter(votes[task.id]).most_common(1)[0]
+        b = buckets.setdefault(str(round(100 * count / k)),
+                               {"correct": 0, "n": 0})
+        b["n"] += 1
+        b["correct"] += score(task, majority)
+    latencies.sort()
+    n = len(records)
+    return records, {
+        "track": model["track"],
+        "reasoning": model.get("reasoning", "not recorded"),
+        "max_tokens": model["max_tokens"],
+        "calls": n,
+        "accuracy_by_kind": {kind: round(100 * v["correct"] / v["total"], 1)
+                             for kind, v in per_kind.items()},
+        "accuracy_ci95": {kind: _wilson(v["correct"], v["total"])
+                          for kind, v in per_kind.items()},
+        "n_by_kind": {kind: v["total"] for kind, v in per_kind.items()},
+        "latency_p50_ms": latencies[len(latencies) // 2],
+        "latency_p95_ms": latencies[int(len(latencies) * 0.95)],
+        "calibration_buckets": {
+            a: {"accuracy_pct": round(100 * v["correct"] / v["n"], 1),
+                "n": v["n"]}
+            for a, v in sorted(buckets.items(), key=lambda x: int(x[0]))},
+        "reasoned_pct": round(
+            100 * sum(r.get("reasoned", False) for r in records) / n, 1),
+        "truncated": sum(r.get("truncated", False) for r in records),
+        "mean_tokens_out": round(sum(r["tokens_out"] for r in records) / n, 1),
+        "cost_usd": round(sum(call_cost(model, r["tokens_in"], r["tokens_out"])
+                              for r in records), 4),
+    }
+
+
+def run(models, tasks, provider, calibration_samples=5, n_calibration=30,
+        concurrency=1):
+    """Run the suite; returns the unified results schema.
+
+    A model that cannot finish is listed under "incomplete" with the reason
+    and gets no score, because a score on part of the suite is not comparable.
+    """
+    calib_tasks = _calibration_tasks(tasks, n_calibration)
+    results, records, incomplete = {}, [], {}
+    for model in models:
+        try:
+            rows, results[model["id"]] = _run_model(
+                model, tasks, calib_tasks, provider, calibration_samples,
+                concurrency)
+        except (RuntimeError, OSError) as e:
+            incomplete[model["id"]] = str(e)[:400]
+            print(f"INCOMPLETE {model['id']}: {str(e)[:400]}", flush=True)
+            continue
+        records += rows
+        print(f"done {model['id']} {results[model['id']]['accuracy_by_kind']}",
+              flush=True)
     return {"schema": "common-bench/v1", "suite_version": SUITE_VERSION,
             "records": records, "models": [m["id"] for m in models],
             "tasks": len(tasks), "calibration_samples": calibration_samples,
-            "results": results}
+            "results": results, "incomplete": incomplete}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--provider", choices=["mock", "vertex"], default="mock")
+    ap.add_argument("--provider", choices=["mock", "vertex", "local", "replay"],
+                    default="mock")
     ap.add_argument("--project", default="self-improving-ai-513000")
     ap.add_argument("--track", choices=["hosted", "self_hosted", "all"],
                     default="all")
     ap.add_argument("--max-cost-usd", type=float, default=5.0,
-                    help="abort before spending if the estimate exceeds this")
+                    help="hard stop: list-price total of every call in --store")
     ap.add_argument("--yes-spend", action="store_true",
                     help="required for a real (vertex) run")
+    ap.add_argument("--store", default="data/common_bench_calls.jsonl",
+                    help="log of every real call; spend cap and resume cache "
+                         "(replay: comma-separated list of logs)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--models", default=None,
                     help="comma-separated model ids to include")
@@ -498,11 +734,16 @@ def main():
 
     models = [m for m in COMMON_MODELS
               if args.track == "all" or m["track"] == args.track]
-    if args.provider == "vertex":
-        models = [m for m in models if m["provider"] == "vertex"]
+    if args.provider in ("vertex", "local"):
+        models = [m for m in models if m["provider"] == args.provider]
     if args.models:
         wanted = set(args.models.split(","))
+        unknown = wanted - {m["id"] for m in models}
+        if unknown:
+            raise SystemExit(f"not available here: {sorted(unknown)}")
         models = [m for m in models if m["id"] in wanted]
+    else:
+        models = [m for m in models if "hold" not in m]
     tasks = build_tasks(n_reasoning=args.n_reasoning,
                         n_structured=args.n_structured,
                         n_injection=args.n_injection,
@@ -512,25 +753,37 @@ def main():
     if args.provider == "vertex":
         if not args.yes_spend:
             raise SystemExit("real run needs --yes-spend (estimate above)")
-        if estimate["total_est_cost_usd"] > args.max_cost_usd:
-            raise SystemExit(
-                f"estimate ${estimate['total_est_cost_usd']} exceeds cap "
-                f"${args.max_cost_usd}; aborting before any call")
-        provider = VertexProvider(project=args.project)
+        provider = CallStore(VertexProvider(project=args.project), args.store,
+                             args.max_cost_usd)
+        left = args.max_cost_usd - provider.spent
+        print(f"spent so far ${provider.spent:.4f}, left ${left:.4f}")
+        if not provider.replies and estimate["total_est_cost_usd"] > left:
+            raise SystemExit("estimate exceeds what is left under the cap; "
+                             "aborting before any call")
         label = f"vertex project={args.project}"
         out = args.out or "reports/common_bench_vertex.json"
+    elif args.provider == "local":
+        provider = CallStore(LocalProvider(), args.store, args.max_cost_usd)
+        label = "local mlx_lm.server"
+        out = args.out or "reports/common_bench_local.json"
+    elif args.provider == "replay":
+        provider = ReplayProvider(args.store.split(","))
+        label = "replayed from saved replies of real calls, no spend"
+        out = args.out or "reports/common_bench_replay.json"
     else:
         provider = MockProvider()
-        label = "mock — dry run, no spend, numbers are not measurements"
+        label = "mock: dry run, no spend, numbers are not measurements"
         out = args.out or "reports/common_bench_mock.json"
     report = run(models, tasks, provider, n_calibration=args.n_calibration,
                  concurrency=args.concurrency)
     # Raw replies go beside the report so a scoring fix never again needs
     # a paid rerun. The summary JSON stays small.
-    raw_out = re.sub(r"\.json$", "", out) + ".raw.jsonl"
-    with open(raw_out, "w") as f:
-        for rec in report.pop("records"):
-            f.write(json.dumps(rec) + "\n")
+    records = report.pop("records")
+    if args.provider != "replay":
+        raw_out = re.sub(r"\.json$", "", out) + ".raw.jsonl"
+        with open(raw_out, "w") as f:
+            for rec in records:
+                f.write(json.dumps(rec) + "\n")
     report["provider"] = label
     report["estimate"] = estimate
     with open(out, "w") as f:
@@ -538,6 +791,8 @@ def main():
     for model_id, r in report["results"].items():
         print(f"{model_id:32s} {r['accuracy_by_kind']} "
               f"calib={r['calibration_buckets']} cost=${r['cost_usd']}")
+    if isinstance(provider, CallStore):
+        print(f"store total ${provider.spent:.4f} of ${provider.cap:.2f} cap")
     print(f"\nwrote {out} ({label})")
 
 

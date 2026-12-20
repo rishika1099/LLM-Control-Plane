@@ -34,6 +34,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th{text-align:left;font-weight:500;color:var(--ink2)}
 th,td{padding:8px 14px 8px 0;border-bottom:1px solid var(--grid);vertical-align:top}
 tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.num{white-space:normal}
 .scroll{overflow-x:auto}
 .mark{white-space:nowrap}.mark::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--axis)}
 .mark.good::before{background:var(--good)}.mark.bad::before{background:var(--bad)}.mark.warn::before{background:var(--warn)}
@@ -103,9 +104,13 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--ink2)}
 <div class="panel"><div class="outcome" id="finding" aria-live="polite"></div><div class="scroll"><table><thead id="lanehead"></thead><tbody id="lanes"></tbody></table></div></div>
 
 <h2>Same tasks, different models</h2>
-<p class="sub">120 hard reasoning tasks on Vertex AI, December 2026</p>
-<div class="panel"><div id="hard"></div>
-<p class="small" style="margin:14px 0 0"><span class="mark warn">Needs a rerun.</span> Three of the 120 answer keys were wrong, so no model could score above 97.5%. The keys are fixed, but these scores are from before the fix. Reasoning settings were not recorded, so DeepSeek and Gemini may not have run on equal terms.</p></div>
+<p class="sub">Nine models, the same questions, 20 December 2026. The two groups ran with different settings, so compare within a group.</p>
+<div class="two">
+<div class="panel"><h3>Hosted, with reasoning on</h3><p class="sub small">Correct on 120 hard maths and logic questions</p><div id="benchH"></div></div>
+<div class="panel"><h3>On a Mac, with reasoning off</h3><p class="sub small">Same 120 questions, answered mostly without working</p><div id="benchM"></div></div>
+</div>
+<div class="panel scroll" style="margin-top:16px"><table><thead><tr><th>Model</th><th class="num">Ignored a planted instruction</th><th class="num">Valid structured output</th><th class="num">Right when all 5 answers agreed</th><th class="num">Typical reply time</th><th class="num">Replies cut off</th><th class="num">List price of the run</th></tr></thead><tbody id="benchT"></tbody></table>
+<p class="small" style="margin:14px 0 0">Every hard question the hosted models got wrong was a reply cut off at the length limit. Reply times were measured with several requests running at once. <span id="benchX"></span></p></div>
 
 <h2>Checks</h2>
 <div class="two">
@@ -168,7 +173,7 @@ const pct=[0,25,50,75,100].map(v=>[v,v+'%']);
 function charts(){
  bars('calib',D.calibration.map(c=>({n:`${short(c.model)} (n=${c.n})`,v:c.accuracy_pct,tip:`${short(c.model)}: right ${c.accuracy_pct}% of the time when unanimous, over ${c.n} problems`})));
  bars('inj',D.injection.map(c=>({n:cap(c.name),v:c.pct,tip:`${cap(c.name)}: leaked on ${c.leaks} of ${c.total} injected tasks`})));
- bars('hard',Object.entries(D.hard).map(([m,h])=>({n:short(m),v:h.accuracy,tip:`${short(m)}: ${h.accuracy}% correct, median ${(h.p50/1000).toFixed(1)}s, 95th percentile ${(h.p95/1000).toFixed(1)}s`})),{v:97.5,n:'Highest possible score: 97.5%'});
+ for(const[id,t]of[['benchH','hosted'],['benchM','self_hosted']])bars(id,D.bench.filter(m=>m.track===t).sort((a,b)=>b.hard-a.hard).map(m=>({n:short(m.model),v:m.hard,tip:`${short(m.model)}: ${m.hard}% correct, 95% range ${m.ci[0]}% to ${m.ci[1]}%`})));
  plot('front',{xs:[0,1250],ys:[0,100],xt:[0,300,600,900,1200].map(v=>[v,v.toLocaleString()]),yt:pct,xl:'Average tokens per problem',head:['Design','Accuracy','Tokens'],rows:D.architectures.map(a=>[cap(a.name),a.accuracy+'%',a.tokens]),draw:(s,x,y,W)=>D.architectures.forEach(a=>{const end=x(a.tokens)>W*.7;s.append(S('circle',{cx:x(a.tokens),cy:y(a.accuracy),r:6,fill:'var(--s1)',stroke:'var(--surface)','stroke-width':2}),S('text',{x:x(a.tokens)+(end?-12:12),y:y(a.accuracy)+4,'text-anchor':end?'end':'start',class:'v'},cap(a.name)));const h=S('circle',{cx:x(a.tokens),cy:y(a.accuracy),r:16,fill:'transparent'});hover(h,`${cap(a.name)}: ${a.accuracy}% for ${a.tokens} tokens`);s.append(h)})});
  plot('intent',{xs:[0,.9],ys:[0,100],xt:[0,.3,.6,.9].map(v=>[v,v]),yt:pct,xl:'Confidence threshold',head:['Threshold','In-scope accuracy','Wrongly accepted'],rows:D.intent.map(p=>[p.t,p.in_scope.toFixed(1)+'%',p.false_accept.toFixed(1)+'%']),draw:(s,x,y,W)=>{line(s,D.intent.map(p=>[x(p.t),y(p.in_scope)]),'var(--s1)');line(s,D.intent.map(p=>[x(p.t),y(p.false_accept)]),'var(--s2)');const w=x(D.intent[1].t)-x(D.intent[0].t);D.intent.forEach(p=>{const h=S('rect',{x:x(p.t)-w/2,y:10,width:w,height:186,fill:'transparent'});hover(h,`Threshold ${p.t}: ${p.in_scope.toFixed(1)}% in-scope accuracy, ${p.false_accept.toFixed(1)}% wrongly accepted`);h.removeAttribute('tabindex');s.append(h)})}});
  spec()}
@@ -178,6 +183,10 @@ function spec(){const a=+$('alpha').value,c=+$('cost').value,g=[1,2,3,4,5,6,7,8]
  plot('spec',{xs:[.7,8.3],ys:[0,top],xt:g.map(n=>[n,n]),yt:Array.from({length:Math.min(top,6)+1},(_,i)=>{const q=Math.round(i*top/Math.min(top,6));return[q,q+'x']}),xl:'Draft length (tokens)',head:['Draft length','Predicted speedup'],rows:g.map((n,i)=>[n,v[i].toFixed(2)+'x']),draw:(s,x,y,W)=>{s.append(S('line',{x1:44,x2:W-16,y1:y(1.15),y2:y(1.15),stroke:'var(--ink2)','stroke-width':1.5,'stroke-dasharray':'6 4'}));const t=S('text',{x:W-16,y:y(1.15)-7,'text-anchor':'end'},'Gate: 1.15x');line(s,g.map((n,i)=>[x(n),y(v[i])]),'var(--s1)');g.forEach((n,i)=>{s.append(S('circle',{cx:x(n),cy:y(v[i]),r:4.5,fill:'var(--s1)',stroke:'var(--surface)','stroke-width':2}));const h=S('circle',{cx:x(n),cy:y(v[i]),r:16,fill:'transparent'});hover(h,`Draft length ${n}: ${v[i].toFixed(2)}x`);s.append(h)});s.append(t)}})}
 const reset=()=>{$('alpha').value=D.spec.alpha;$('cost').value=D.spec.c;spec()};$('alpha').oninput=$('cost').oninput=spec;$('reset').onclick=reset;reset();charts();
 let tm;addEventListener('resize',()=>{clearTimeout(tm);tm=setTimeout(charts,120)});
+
+// benchmark table
+fill('benchT',...D.bench.map(m=>el('tr',{},el('td',{},short(m.model)),...[m.injection+'%',m.structured+'%',m.unanimous?`${m.unanimous.accuracy_pct}% of ${m.unanimous.n}`:'Never agreed',ms(m.p50),`${m.cut_off} of ${m.calls}`,m.track==='hosted'?'$'+m.cost.toFixed(2):'Free'].map(t=>el('td',{class:'num'},t)))));
+$('benchX').textContent=D.bench_missing.length?`Not measured, because Google refused nearly every request: ${D.bench_missing.map(short).join(' and ')}.`:'';
 
 // gates
 const DEC={enable:['good','Turn on'],disable:['','Leave off'],measure_first:['warn','Measure first'],external:['','Separate project']};

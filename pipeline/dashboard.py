@@ -80,13 +80,19 @@ def collect() -> dict:
                        for e in events],
             "findings": analyse(events_from_dicts(events))}
 
-    hard = {}
-    for path in ("data/common_bench_vertex_hard_2026-12-19.json",
-                 "data/common_bench_vertex_hard_deepseek_2026-12-20.json"):
-        for model, r in _json(path)["results"].items():
-            hard[model] = {"accuracy": r["accuracy_by_kind"]["reasoning_hard"],
-                           "p50": r["latency_p50_ms"],
-                           "p95": r["latency_p95_ms"]}
+    hard = _json("data/common_bench_v2_hard_2026-12-20.json")
+    easy = _json("data/common_bench_v2_easy_2026-12-20.json")["results"]
+    bench = [{"model": m, "track": r["track"],
+              "hard": r["accuracy_by_kind"]["reasoning_hard"],
+              "ci": r["accuracy_ci95"]["reasoning_hard"],
+              "injection": easy[m]["accuracy_by_kind"]["injection"],
+              "structured": easy[m]["accuracy_by_kind"]["structured"],
+              "unanimous": r["calibration_buckets"].get("100"),
+              "samples": sum(b["n"] for b in r["calibration_buckets"].values()),
+              "p50": r["latency_p50_ms"],
+              "cut_off": r["truncated"], "calls": r["calls"],
+              "cost": round(r["cost_usd"] + easy[m]["cost_usd"], 2)}
+             for m, r in hard["results"].items()]
 
     return {
         "repos": index(),
@@ -120,7 +126,8 @@ def collect() -> dict:
                   for name, p in profiles.items()},
         "detectors": list(DETECTORS),
         "traces": traces,
-        "hard": hard,
+        "bench": bench,
+        "bench_missing": sorted(hard["incomplete"]),
         "suites": [{"name": s.name, "subject": s.subject, "passed": s.passed,
                     "checks": len(s.checks),
                     "ok": sum(c.passed for c in s.checks)} for s in run_all()],

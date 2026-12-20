@@ -49,7 +49,8 @@ python3 -m pipeline.ci         # 12-suite eval gate (exit 1 on regression)
 python3 -m pipeline.provenance # check copied numbers against sources/
 python3 -m pipeline.dashboard  # rebuild the visual explorer
 python3 -m pipeline.common_bench        # common-model suite, mock dry run
-python3 -m unittest discover -s tests   # 65 tests
+tools/replay_common_bench.sh   # rebuild benchmark reports from saved replies
+python3 -m unittest discover -s tests   # 74 tests
 ```
 
 For a guided walkthrough with what to look at in each demo, see
@@ -251,20 +252,18 @@ pipeline/   catalog, router, gateway, guards, confidence,
 sources/    the 22 original repos, unmodified, with git history
 dashboard/  the generated visual explorer
 data/       measured results with provenance (the evidence base)
-tests/      65 tests
+tests/      74 tests
 *_demo.py   one runnable demo per stage
+tools/      Mac model server, benchmark replay
 reports/    CI baseline + generated reports
 ```
 
 ## Next
 
-1. Run the common-model benchmark ([COMMON-BENCHMARK.md](COMMON-BENCHMARK.md)):
-   one seeded suite across hosted (Vertex AI) and self-hosted (GCE GPU)
-   tracks, replacing per-repo model sets with comparable numbers and
-   refreshing the 2026-08-16 data before the 180-day gate trips.
-   Gemini and DeepSeek have run on the hard suite, but under suite v1,
-   which had scoring bugs (see the correction in COMMON-BENCHMARK.md).
-   Rerun under v2 before folding any of it into the catalog.
+1. Feed the common-model benchmark ([COMMON-BENCHMARK.md](COMMON-BENCHMARK.md))
+   into the catalog. Nine models have now run on the same questions, five
+   hosted and four on a Mac. The catalog still uses the 2026-08-16 data.
+   The hard questions need replacing first: three models score 100%.
 2. Real provider backend behind the same interface; thicker calibration
    buckets (more problems) so stage-5 decisions rest on more than n=3–6.
 3. Fold in the remaining measured pieces that fit the loop
