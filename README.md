@@ -2,7 +2,29 @@
 
 What happens to a client's quota when you add a second gateway? This project runs two Python HTTP servers and measures how shared state changes admission, duplicate inference and failure recovery. The default experiments use simulated models and require only Python 3.9+.
 
-![Architecture showing two replicas sharing quota, cached responses and inference leases](docs/architecture.svg)
+## High-level design
+
+Applications send a prompt to one chat API. The gateway enforces a shared quota, selects a model and returns the answer with the serving model and token usage. A cache hit avoids inference entirely.
+
+```mermaid
+flowchart LR
+    app["Client application"] -->|POST /v1/chat| api["LLM Gateway"]
+    api -->|Answer and usage| app
+    api <-->|Quota, cache, leases| state[("Shared SQLite")]
+    api -->|Cache miss with lease| router{"Selected target"}
+    router -->|Short or explicit| small["Small model"]
+    router -->|Long or explicit| large["Large model"]
+    large -.->|Fallback| small
+    ops["Benchmark runner"] -->|GET /metrics| api
+    classDef core fill:#183553,color:#fff,stroke:#183553
+    classDef data fill:#dcf4ed,color:#065c50,stroke:#087869
+    class api core
+    class state data
+```
+
+The gateway resolves the requested model before looking up a cached answer. Only the replica holding the lease sends the prompt to the selected backend. The default backend runs locally. The optional live benchmark sends prompts to external providers.
+
+[Read the high-level design](docs/high-level-design.md) for the request sequence, failure boundaries and a proposed multi-host deployment.
 
 ## Reproduce the comparison
 
@@ -20,6 +42,10 @@ python3 run_experiments.py
 | Shared SQLite file | 12 | 12 | 1 | 11 |
 
 With independent buckets, adding a replica doubled the effective quota. Sharing the bucket preserved the limit. Sharing the cache and an ownership lease also let both replicas reuse one result. The client distributes traffic in this experiment. There is no separate proxy to install.
+
+## Replica architecture
+
+![Architecture showing two replicas sharing quota, cached responses and inference leases](docs/architecture.svg)
 
 ## Try the API
 
