@@ -11,7 +11,7 @@
   <header class="page-head">
     <div class="crumb">LLM Systems Portfolio / 10</div>
     <h1>LLM Gateway</h1>
-    <p id="sub">A real stdlib HTTP gateway load-tested over localhost with <strong>real model backends</strong>: auth, semantic cache, routing, rate limiting, retries, fallbacks, circuit breaker and cost accounting. A brownout is injected mid-run to exercise the resilience paths against live backends.</p>
+    <p id="sub">A real stdlib HTTP gateway load-tested over localhost with <strong>real model backends</strong>: auth, response cache, routing, rate limiting, retries, fallbacks, circuit breaker and cost accounting. A brownout is injected mid-run to exercise the resilience paths against live backends.</p>
   </header>
 
   <div class="tiles" id="tiles"></div>
@@ -75,7 +75,7 @@ document.getElementById("resilience").innerHTML =
   `A 45% failure rate was injected on the expensive backend for the second half of the run. ` +
   `The gateway issued <strong>${M.retries} retries</strong> and still returned ` +
   `<strong>${(D.status_hist["200"]||0)} / ${D.n_requests}</strong> requests successfully with ` +
-  `<strong>${M.errors} errors</strong> surfaced to callers. The semantic cache absorbed ` +
+  `<strong>${M.errors} errors</strong> surfaced to callers. The response cache absorbed ` +
   `<strong>${M.cache_hit_pct}%</strong> of traffic, and total spend for the whole run was ` +
   `<strong>$${M.cost_usd}</strong>. Failures were handled below the API boundary rather than passed on.`;
 

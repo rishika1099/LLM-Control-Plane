@@ -91,7 +91,7 @@ def _post(url, headers, payload, timeout=60, max_retries=4):
 
 
 def chat(provider, model=None, prompt="", system=None, max_tokens=512,
-         temperature=0.7, timeout=60):
+         temperature=0.7, timeout=60, max_retries=4):
     """Single-shot completion. Returns {text, tokens_in, tokens_out, model}."""
     provider = provider.lower()
     model = model or DEFAULT_MODELS[provider]
@@ -103,7 +103,7 @@ def chat(provider, model=None, prompt="", system=None, max_tokens=512,
                      {"Authorization": f"Bearer {_key(provider)}",
                       "Content-Type": "application/json"},
                      {"model": model, "messages": msgs,
-                      "max_tokens": max_tokens, "temperature": temperature}, timeout)
+                      "max_tokens": max_tokens, "temperature": temperature}, timeout, max_retries)
         u = body.get("usage", {})
         return {"text": body["choices"][0]["message"]["content"],
                 "tokens_in": u.get("prompt_tokens"), "tokens_out": u.get("completion_tokens"),
@@ -119,7 +119,7 @@ def chat(provider, model=None, prompt="", system=None, max_tokens=512,
         body = _post(_ENDPOINTS["anthropic"],
                      {"x-api-key": _key("anthropic"),
                       "anthropic-version": "2023-06-01",
-                      "Content-Type": "application/json"}, payload, timeout)
+                      "Content-Type": "application/json"}, payload, timeout, max_retries)
         u = body.get("usage", {})
         return {"text": "".join(b.get("text", "") for b in body["content"]),
                 "tokens_in": u.get("input_tokens"), "tokens_out": u.get("output_tokens"),
@@ -135,7 +135,7 @@ def chat(provider, model=None, prompt="", system=None, max_tokens=512,
                                         "thinkingConfig": {"thinkingBudget": 0}}}
         if system:
             payload["systemInstruction"] = {"parts": [{"text": system}]}
-        body = _post(url, {"Content-Type": "application/json"}, payload, timeout)
+        body = _post(url, {"Content-Type": "application/json"}, payload, timeout, max_retries)
         cands = body.get("candidates", [])
         if not cands:
             raise ProviderError(f"gemini returned no candidates: {json.dumps(body)[:200]}")
