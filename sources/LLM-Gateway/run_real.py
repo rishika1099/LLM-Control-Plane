@@ -1,6 +1,6 @@
 """LLM Gateway load test against REAL model backends.
 
-The gateway itself was always real code (HTTP server, semantic cache, token-bucket
+The gateway itself was always real code (HTTP server, response cache, token-bucket
 rate limiter, retries, fallback, circuit breaker, cost accounting). This runner
 points its backends at live models instead of the simulated stub, then drives it
 over real localhost sockets:
@@ -78,7 +78,7 @@ def main():
     print(f"gateway up on :{PORT} with REAL backends {REAL_MAP}\n")
 
     rng = random.Random(5)
-    # A realistic repeat distribution so the semantic cache has real work to do.
+    # A realistic repeat distribution so the response cache has real work to do.
     hot = [f"In one short sentence, what is {t}?" for t in
            ["a hash table", "a load balancer", "a circuit breaker", "an LRU cache",
             "a message queue", "a rate limiter"]]

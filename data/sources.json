@@ -30,10 +30,10 @@
       "repo": "LLM-Gateway",
       "stage": "choose",
       "evidence": "measured",
-      "commit": "394aa682f1dfbe405898f1b49e1d52bdaa72574e",
+      "commit": "2c4f14c05c5dc39bc2201fc9c92c8a8e5b8191a5",
       "url": "https://github.com/rishika1099/LLM-Gateway",
       "results": "results/results.json",
-      "finding": "60 live requests with a brownout injected: 5 retries, 0 errors reached the caller.",
+      "finding": "60 live requests with a brownout injected: 5 retries, 0 errors reached the caller. With simulated models, a second replica doubled a client's quota until both shared state.",
       "used_by": [
         "pipeline/gateway.py"
       ]
