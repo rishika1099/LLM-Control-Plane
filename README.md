@@ -125,6 +125,14 @@ response cache with expiry, per-key rate limit, retries with backoff, a
 circuit breaker per model, fallback, cost accounting, structured traces,
 `/catalog`, `/metrics`, `/traces`.
 
+This gateway keeps its quota, cache and breakers in one process. Run two
+copies and each client gets twice its limit.
+[LLM-Gateway](sources/LLM-Gateway) reproduces that with simulated models:
+24 identical requests against a 12-request quota were all served by two
+separate replicas, while two replicas sharing one SQLite file served 12
+and rejected 12. Its [`coordination.py`](sources/LLM-Gateway/coordination.py)
+shows the shared version.
+
 Fallback respects constraints. "≥95% reasoning within 2s" has exactly
 one eligible model (gpt-4o, 1737ms measured); if it is down, the request
 fails with the rejection reasons instead of silently downgrading quality
@@ -223,7 +231,7 @@ README. The pipeline itself does not import them.
 |---|---|---|
 | Choose and serve | [Real-Cross-Model-Benchmark](sources/Real-Cross-Model-Benchmark) ([original](https://github.com/rishika1099/Real-Cross-Model-Benchmark)) | Three of four models scored 100% on reasoning, so quality did not separate them. Latency did: 1.7s to 3.4s. |
 | Choose and serve | [LLM-Model-Router-Benchmark](sources/LLM-Model-Router-Benchmark) ([original](https://github.com/rishika1099/LLM-Model-Router-Benchmark)) | Routing cut cost 46.6% against always using the strong model, for 6.2 points of accuracy. |
-| Choose and serve | [LLM-Gateway](sources/LLM-Gateway) ([original](https://github.com/rishika1099/LLM-Gateway)) | 60 live requests with a brownout injected: 5 retries, 0 errors reached the caller. |
+| Choose and serve | [LLM-Gateway](sources/LLM-Gateway) ([original](https://github.com/rishika1099/LLM-Gateway)) | 60 live requests with a brownout injected: 5 retries, 0 errors reached the caller. With simulated models, a second replica doubled a client's quota until both shared state. |
 | Choose and serve | [Tokenizer-Cost-Across-Languages](sources/Tokenizer-Cost-Across-Languages) ([original](https://github.com/rishika1099/Tokenizer-Cost-Across-Languages)) | The same document took 18x as many tokens in some languages as in English. Ethiopic and Lao fit about half a character in a token. |
 | Optimise | [Speculative-Decoding-Bench](sources/Speculative-Decoding-Bench) ([original](https://github.com/rishika1099/Speculative-Decoding-Bench)) | Slower on 3 of 4 tasks. The draft model was not cheap enough to pay for itself. |
 | Optimise | [Chain-Of-Thought-Early-Exit](sources/Chain-Of-Thought-Early-Exit) ([original](https://github.com/rishika1099/Chain-Of-Thought-Early-Exit)) | Stopping early saved 0% of tokens and lost 16.6 accuracy points at 1.5B. |
