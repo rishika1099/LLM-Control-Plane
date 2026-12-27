@@ -44,6 +44,8 @@ def worker(prompts, statuses, lock):
 
 
 def main():
+    # Exercise provider failures independently of the quota experiment.
+    gateway.API_KEYS["demo-key"]["burst"] = N_REQUESTS
     t = threading.Thread(target=gateway.serve, args=(PORT,), daemon=True)
     t.start()
     time.sleep(0.3)
@@ -89,6 +91,8 @@ def main():
         k: snap[k] for k in ["p50_ms", "p95_ms", "cache_hit_pct", "fallbacks", "errors"]}})
 
     from collections import Counter
+    if len(statuses) != N_REQUESTS:
+        raise RuntimeError("incomplete load test")
     status_hist = dict(Counter(statuses))
     rps = round(N_REQUESTS / (d1 + d2), 1)
 

@@ -8,3 +8,4 @@ env/
 # simulated-run artifacts
 results/simulated.json
 dashboard/data_simulated.js
+gateway.db*
